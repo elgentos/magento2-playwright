@@ -73,6 +73,11 @@
 		"productRemovedConfirmation": "You removed the item.",
 		"simpleProductInCartTitle": "x Push It Messenger Bag"
 	},
+	"passwordReset": {
+		"mailSubjectFragment": "password",
+		"resetConfirmedText": "You updated your password.",
+		"requestConfirmedText": "If there is an account associated with"
+	},
 	"productPage": {
 		"borderClassRegex": ".* border-primary$",
 		"productAddedNotificationSuffix": "to your shopping cart.",

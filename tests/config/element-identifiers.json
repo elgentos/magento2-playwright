@@ -288,6 +288,12 @@
 			"orderHistory": {
 				"title": "My Orders"
 			},
+			"passwordReset": {
+				"createPasswordHeading": "Set a New Password",
+				"forgotPasswordHeading": "Forgot Your Password?",
+				"submitForgottenFormLabel": "Reset My Password",
+				"submitNewFormLabel": "Save Address"
+			},
 			"product": {
 				"addToCompare": "Add to Compare",
 				"simpleProduct": "Push It Messenger Bag",
