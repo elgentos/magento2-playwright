@@ -6,6 +6,7 @@ import { UIReference, outcomeMarker, slugs, inputValues } from '@config';
 import { slugToRegex } from '@utils/url.utils';
 import MagewireUtils from '@utils/magewire.utils';
 import NotificationValidatorUtils from '@utils/notificationValidator.utils';
+import { assertCouponCodeAccepted } from '@utils/preflight.utils';
 
 export class CheckoutPage extends MagewireUtils {
 	constructor(public readonly page: Page) {
@@ -265,6 +266,12 @@ export class CheckoutPage extends MagewireUtils {
 		await codeInputField.fill(code);
 		await applyCodeButton.click();
 		await this.waitForMagewireRequests();
+
+		// Fail with a setup hint if the store rejected the code as invalid.
+		await assertCouponCodeAccepted(this.page, code, {
+			accepted: outcomeMarker.checkout.couponAppliedNotification,
+			rejected: outcomeMarker.checkout.incorrectDiscountNotification,
+		});
 
 		// Final assertions: notification visible, 'cancel coupon' button is visible, discountfield has code filled in.
 		await new NotificationValidatorUtils(this.page).validate(

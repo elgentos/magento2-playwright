@@ -184,15 +184,14 @@ test(`Create_test_accounts`, { tag: '@api' }, async ({}) => {
 });
 
 /**
- * Set up coupon codes through the Magento API. Iterates over every entry in
- * inputValues.coupon.codes (keyed by uppercase browser name); creating the
- * coupon if missing, or repairing an existing one so it is active, associated
+ * Set up the coupon code (inputValues.coupon.code) through the Magento API:
+ * creating the coupon if missing, or repairing an existing one so it is active, associated
  * with every storefront website and carries a working discount action.
  */
 test(`Set_coupon_codes`, { tag: '@api' }, async () => {
 	test.skip(toggles.couponCodes === false, 'Disabled by test toggle: couponCodes');
 
-	const couponCodeEntries = Object.entries(inputValues.coupon.codes) as [string, string][];
+	const couponCodes: string[] = [inputValues.coupon.code];
 
 	// Collect every storefront website id (everything except the 'admin' website) once, so
 	// the coupon can be associated with all websites whether we create a new rule or repair
@@ -203,8 +202,8 @@ test(`Set_coupon_codes`, { tag: '@api' }, async () => {
 		.filter((website: { code: string }) => website.code !== 'admin')
 		.map((website: { id: number }) => website.id);
 
-	for (const [browserKey, couponCode] of couponCodeEntries) {
-		await test.step(`Ensure coupon "${couponCode}" (${browserKey}) exists and is active`, async () => {
+	for (const couponCode of couponCodes) {
+		await test.step(`Ensure coupon "${couponCode}" exists and is active`, async () => {
 			const couponCheckResponse = await APIClient.get(
 				`/rest/V1/coupons/search` +
 					`?searchCriteria[filter_groups][0][filters][0][field]=code` +

@@ -7,6 +7,7 @@ import { ComparePage } from '@poms/frontend/compare.page';
 import { LoginPage } from '@poms/frontend/login.page';
 import { ProductPage } from '@poms/frontend/product.page';
 import { requireEnv } from '@utils/env.utils';
+import { assertCustomerAccountsConfigured } from '@utils/preflight.utils';
 import NotificationValidatorUtils from '@utils/notificationValidator.utils';
 import { slugToRegex } from '@utils/url.utils';
 
@@ -105,6 +106,7 @@ test(
 	{ tag: ['@comparison-page', '@hot'] },
 	async ({ page, browserName }) => {
 		test.skip(toggles.wishlist === false, 'Disabled by test toggle: wishlist');
+		assertCustomerAccountsConfigured();
 
 		await test.step('Log in with account', async () => {
 			const id = test.info().parallelIndex;

@@ -15,6 +15,7 @@ import { CheckoutPage } from '@poms/frontend/checkout.page';
 import { OrderHistoryPage } from '@poms/frontend/orderhistory.page';
 
 import { requireEnv } from '@utils/env.utils';
+import { assertCustomerAccountsConfigured } from '@utils/preflight.utils';
 import { UIReference, slugs, toggles, inputValues } from '@config';
 
 /**
@@ -26,6 +27,8 @@ test('Recent_order_is_visible_in_history', async ({ page }) => {
 		toggles.fixedRateShipping === false || toggles.checkMoneyOrder === false,
 		'Requires enabled test toggles: fixedRateShipping and checkMoneyOrder',
 	);
+	assertCustomerAccountsConfigured();
+
 	const parallelIndex = test.info().parallelIndex;
 	const email = `playwright+${parallelIndex}@${inputValues.account.emailDomain}`;
 	const password = requireEnv('MAGENTO_EXISTING_ACCOUNT_PASSWORD');

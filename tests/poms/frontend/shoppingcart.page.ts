@@ -3,6 +3,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { UIReference, outcomeMarker } from '@config';
 import NotificationValidatorUtils from '@utils/notificationValidator.utils';
+import { assertCouponCodeAccepted } from '@utils/preflight.utils';
 
 export class CartPage {
 	constructor(public readonly page: Page) {}
@@ -138,6 +139,12 @@ export class CartPage {
 		await this.discountFormFields.codeInputField.fill(code);
 		await this.discountFormFields.applyDiscountButton.click();
 		await this.page.waitForLoadState();
+
+		// Fail with a setup hint if the store rejected the code as invalid.
+		await assertCouponCodeAccepted(this.page, code, {
+			accepted: `${outcomeMarker.cart.discountAppliedNotification} "${code}"`,
+			rejected: `${outcomeMarker.cart.incorrectCouponCodeNotificationOne} "${code}" ${outcomeMarker.cart.incorrectCouponCodeNotificationTwo}`,
+		});
 
 		// Final assertions: check for notification, and the presence of a discount amount
 		const notification = await new NotificationValidatorUtils(this.page).validate(
