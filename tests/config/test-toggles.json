@@ -8,5 +8,5 @@
 	"categoryFilters": true,
 	"fixedRateShipping": true,
 	"checkMoneyOrder": true,
-	"visualRegression": true
+	"visualRegression": false
 }

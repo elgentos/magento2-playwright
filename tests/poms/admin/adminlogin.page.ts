@@ -402,9 +402,5 @@ export class AdminLogin {
 				`Stores link in admin menu is visible`,
 			).toBeVisible();
 		}).toPass();
-
-		// WORKAROUND
-		// Add a timeout to ensure Magento has time to bind JS to buttons
-		await this.page.waitForTimeout(3000);
 	}
 }
