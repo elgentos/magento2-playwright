@@ -18,9 +18,9 @@
 		"format:check": "prettier --check \"**/*.{js,mjs,ts,json}\""
 	},
 	"dependencies": {
-		"@axe-core/playwright": "^4.12.1",
-		"@faker-js/faker": "^10.2.0",
-		"@playwright/test": "^1.57.0",
+		"@axe-core/playwright": "^4.14.1",
+		"@faker-js/faker": "^10.6.0",
+		"@playwright/test": "^1.65.1",
 		"@types/lodash.merge": "^4.6.9",
 		"@types/node": "^26.6.6",
 		"csv-parse": "^7.0.3",
@@ -35,6 +35,6 @@
 		"globals": "^17.9.0",
 		"prettier": "^3.9.6",
 		"typescript": "^5.9.3",
-		"typescript-eslint": "^8.66.0"
+		"typescript-eslint": "^8.74.0"
 	}
 }
