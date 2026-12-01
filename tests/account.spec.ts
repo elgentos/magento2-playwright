@@ -14,9 +14,11 @@ import { faker } from '@faker-js/faker';
 import { AccountPage } from '@poms/frontend/account.page';
 import { LoginPage } from '@poms/frontend/login.page';
 import { NewsletterSubscriptionPage } from '@poms/frontend/newsletter.page';
+import { PasswordResetPage } from '@poms/frontend/passwordreset.page';
 
 import { requireEnv } from '@utils/env.utils';
 import ApiClient from '@utils/apiClient.utils';
+import { createMailClient, extractUrl } from '@utils/mail.utils';
 import { UIReference, outcomeMarker, slugs, inputValues, toggles } from '@config';
 
 /**
@@ -143,6 +145,126 @@ guestTest.describe(
 					tokenResponse.ok(),
 					'Customer token API should accept the updated email',
 				).toBeTruthy();
+			},
+		);
+
+		/**
+		 * Test: a customer who has forgotten their password can set a new one
+		 * through the link Magento mails them.
+		 *
+		 * Uses its own `playwright_resettest_{parallelIndex}` address, following the
+		 * per-test prefix the two tests above use. Resetting a password on one of
+		 * the shared `playwright_user_{id}` accounts would invalidate the session
+		 * the auth fixture caches for every other spec.
+		 *
+		 * @param page - Playwright page instance used to interact with the website.
+		 * @param request - APIRequestContext instance, used for the token assertions.
+		 */
+		test(
+			'Reset_forgotten_password',
+			{ tag: ['@account-credentials', '@hot'] },
+			async ({ page, request }) => {
+				// Chains up to three 30s waits (request notification, mail delivery,
+				// reset notification) inside playwright.config.ts's 60s budget. Mark
+				// slow so a genuinely slow run fails with the message of whichever
+				// step timed out, rather than a blunt "Test timeout exceeded".
+				test.slow();
+
+				test.skip(
+					toggles.passwordReset === false,
+					'Disabled by test toggle: passwordReset',
+				);
+				test.skip(
+					!process.env.MAIL_API_URL,
+					'No mail sink configured: set MAIL_API_URL (e.g. http://localhost:8025) in .env',
+				);
+
+				const passwordResetPage = new PasswordResetPage(page);
+
+				const parallelIndex = test.info().parallelIndex;
+				const email = `playwright_resettest_${parallelIndex}@elgentos.nl`;
+				const password = requireEnv('MAGENTO_EXISTING_ACCOUNT_PASSWORD');
+				const newPassword = requireEnv('MAGENTO_EXISTING_ACCOUNT_CHANGED_PASSWORD');
+
+				expect(
+					newPassword !== password,
+					'MAGENTO_EXISTING_ACCOUNT_PASSWORD and MAGENTO_EXISTING_ACCOUNT_CHANGED_PASSWORD must differ',
+				).toBeTruthy();
+
+				// Built after the skips: createMailClient() throws when no sink is
+				// configured. The describe's apiClient is disposed in afterAll, so
+				// only the mail client needs unwinding here.
+				const mailClient = createMailClient();
+
+				try {
+					// Ensure a fresh account exists with the original password. Mapped
+					// over the results rather than guarded with an `if`, to keep the
+					// conditional out of playwright/no-conditional-in-test's reach —
+					// an empty list simply deletes nothing.
+					const searchResponse = await apiClient.get(
+						`/rest/V1/customers/search` +
+							`?searchCriteria[filterGroups][0][filters][0][field]=email` +
+							`&searchCriteria[filterGroups][0][filters][0][value]=${email}` +
+							`&searchCriteria[filterGroups][0][filters][0][conditionType]=eq`,
+					);
+
+					await Promise.all(
+						(searchResponse.items ?? []).map((customer: { id: number }) =>
+							apiClient.delete(`/rest/V1/customers/${customer.id}`),
+						),
+					);
+
+					await apiClient.post('/rest/V1/customers', {
+						customer: {
+							email,
+							firstname: inputValues.account.firstName,
+							lastname: inputValues.account.lastName,
+						},
+						password,
+					});
+
+					// Set cutoff date before the request, so older e-mails won't interfere in the test.
+					const cutoff = new Date();
+
+					await passwordResetPage.goToForgotPasswordPage();
+					await passwordResetPage.requestReset(email);
+
+					const message = await mailClient.waitForLatest(email, {
+						after: cutoff,
+						subject: outcomeMarker.passwordReset.mailSubjectFragment,
+					});
+
+					// Read from the message rather than rebuilt from slugs: the mailed
+					// URL carries a store-code segment and a token query that no config
+					// value knows about. Case-insensitive because Magento mails the
+					// mixed-case route and redirects it to lowercase.
+					const resetUrl = extractUrl(message, /createPassword/i);
+
+					await passwordResetPage.openResetLink(resetUrl);
+					await passwordResetPage.setNewPassword(newPassword);
+
+					const accepted = await request.post('/rest/V1/integration/customer/token', {
+						data: { username: email, password: newPassword },
+					});
+
+					expect(
+						accepted.ok(),
+						'Customer token API should accept the new password',
+					).toBeTruthy();
+
+					const rejected = await request.post('/rest/V1/integration/customer/token', {
+						data: { username: email, password },
+					});
+					// .ok() only means "2xx" — a rate limiter or an outage could answer
+					// with a non-2xx that has nothing to do with the credential being
+					// rejected. Assert the specific auth-failure status instead.
+					expect(
+						rejected.status(),
+						'Customer token API should reject the old password with 401 Unauthorized',
+					).toBe(401);
+				} finally {
+					await mailClient.dispose();
+				}
 			},
 		);
 	},
