@@ -31,8 +31,22 @@ test('User_logs_in_with_valid_credentials', { tag: '@hot' }, async ({ page }) =>
 	await loginPage.goToLoginPage();
 	await loginPage.login(user, password);
 
-	// Wait for network idle to ensure cache storage is updated.
-	await page.waitForLoadState('networkidle');
+	// read customer Cache
+	const readCustomerCache = () =>
+		page.evaluate(() => {
+			const data = localStorage.getItem('mage-cache-storage');
+			return data ? JSON.parse(data) : null;
+		});
+
+	// assertion to check userdata is present in cache
+	await expect
+		.poll(async () => (await readCustomerCache())?.customer?.fullname, {
+			message: 'Customer section should be written to mage-cache-storage',
+		})
+		.toBeTruthy();
+
+	// // Wait for network idle to ensure cache storage is updated.
+	// await page.waitForLoadState('networkidle');
 
 	const customerData = await page.evaluate(() => {
 		const data = localStorage.getItem('mage-cache-storage');

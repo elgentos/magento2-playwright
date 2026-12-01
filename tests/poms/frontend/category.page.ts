@@ -2,7 +2,7 @@
 
 import { expect, type Locator, type Page } from '@playwright/test';
 import { UIReference, slugs } from '@config';
-import { slugToRegex, isLocalhost } from '@utils/url.utils';
+import { slugToRegex } from '@utils/url.utils';
 
 export class CategoryPage {
 	constructor(public readonly page: Page) {}
@@ -105,14 +105,8 @@ export class CategoryPage {
 			await expect(attributeOption).toBeVisible();
 		}).toPass();
 
-		// Determine the expected size filter slug based on the environment
-		let expectedSizeFilterSlug: string;
-		isLocalhost(this.page.url())
-			? (expectedSizeFilterSlug = 'size=168')
-			: (expectedSizeFilterSlug = 'size=M');
-
 		await attributeOption.click();
-		await this.page.waitForURL(slugToRegex(expectedSizeFilterSlug));
+		await this.page.waitForURL(slugToRegex(slugs.frontend.category.attributeFilter));
 
 		// Verify the active filtering section and selected option are exposed accessibly.
 		await expect(
