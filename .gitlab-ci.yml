@@ -28,6 +28,12 @@ variables:
   MAGENTO_EXISTING_ACCOUNT_PASSWORD: "$MAGENTO_EXISTING_ACCOUNT_EMAIL_PASSWORD"
   MAGENTO_EXISTING_ACCOUNT_CHANGED_PASSWORD: "$MAGENTO_EXISTING_ACCOUNT_CHANGED_PASSWORD"
 
+  # PLAYWRIGHT_CUSTOMER_EMAIL / _PASSWORD and PLAYWRIGHT_CUSTOMER2_EMAIL / _PASSWORD
+  # (one customer account per worker; the suite runs with --workers=2) come straight
+  # from the project's CI/CD variables. Do not map them here as `X: "$X"`: for a
+  # variable stored as raw ("Expand variable reference" off), the job then receives
+  # the literal text "$X" instead of its value.
+
   MAGENTO_API_USERNAME: "$MAGENTO_ADMIN_USERNAME"
   MAGENTO_API_PASSWORD: "$MAGENTO_ADMIN_PASSWORD"
 
@@ -92,6 +98,11 @@ variables:
       check_var MAGENTO_EXISTING_ACCOUNT_EMAIL_WEBKIT
       check_var MAGENTO_EXISTING_ACCOUNT_PASSWORD
       check_var MAGENTO_EXISTING_ACCOUNT_CHANGED_PASSWORD
+
+      check_var PLAYWRIGHT_CUSTOMER_EMAIL
+      check_var PLAYWRIGHT_CUSTOMER_PASSWORD
+      check_var PLAYWRIGHT_CUSTOMER2_EMAIL
+      check_var PLAYWRIGHT_CUSTOMER2_PASSWORD
       echo
 
       echo "== Quick network checks =="
@@ -131,10 +142,18 @@ variables:
           "${TOKEN_URL}" || echo "curl_failed")"
 
         echo "HTTP_CODE=${http_code}"
-        echo "-- headers --"
-        head -n 30 "${resp_headers}" || true
-        echo "-- body (first 40 lines) --"
-        head -n 40 "${resp_body}" || true
+        echo "-- headers (without Set-Cookie) --"
+        grep -iv '^set-cookie:' "${resp_headers}" | head -n 30 || true
+
+        # A successful response body IS a valid admin token: never print it, since
+        # anyone who can read job logs could use it. Error bodies carry only
+        # Magento's message, which is what you need when the probe fails.
+        if [ "${http_code}" = "200" ]; then
+          echo "-- body: token received (len=$(wc -c < "${resp_body}")), not printed --"
+        else
+          echo "-- body (first 40 lines) --"
+          head -n 40 "${resp_body}" || true
+        fi
 
         rm -f "${resp_headers}" "${resp_body}"
       fi

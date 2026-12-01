@@ -13,9 +13,9 @@ import { CartPage } from '@poms/frontend/shoppingcart.page';
 import { LoginPage } from '@poms/frontend/login.page';
 import { ProductPage } from '@poms/frontend/product.page';
 
-import { requireEnv, getCouponCode } from '@utils/env.utils';
+import { assertCouponCodeConfigured, assertCustomerAccountAvailable } from '@utils/preflight.utils';
 import NotificationValidatorUtils from '@utils/notificationValidator.utils';
-import { UIReference, slugs, outcomeMarker, inputValues, toggles } from '@config';
+import { UIReference, slugs, outcomeMarker, toggles } from '@config';
 
 /**
  * Test Group: Putting a product in the cart. Separate from the group below
@@ -72,6 +72,8 @@ test.describe('Cart functionalities (guest)', () => {
 		'Product_remains_in_cart_after_login',
 		{ tag: ['@cart', '@account', '@hot'] },
 		async ({ page }) => {
+			const account = await assertCustomerAccountAvailable(test.info().parallelIndex);
+
 			await test.step('Add another product to cart', async () => {
 				const productpage = new ProductPage(page);
 				await productpage.addSimpleProductToCart(
@@ -83,12 +85,8 @@ test.describe('Cart functionalities (guest)', () => {
 			await test.step('Log in with account', async () => {
 				const loginPage = new LoginPage(page);
 
-				const parallelIndex = test.info().parallelIndex;
-				const email = `playwright+${parallelIndex}@${inputValues.account.emailDomain}`;
-				const password = requireEnv('MAGENTO_EXISTING_ACCOUNT_PASSWORD');
-
 				await loginPage.goToLoginPage();
-				await loginPage.login(email, password);
+				await loginPage.login(account.email, account.password);
 			});
 
 			await page.goto(slugs.frontend.cart.index);
@@ -131,14 +129,13 @@ test.describe('Cart functionalities (guest)', () => {
 	/**
 	 * Test: A guest adds a coupon code in the cart.
 	 * @param page - Playwright page instance used to interact with the website.
-	 * @param browserName - Name of browser running tests. Used to retrieve coupon code.
 	 */
 	test(
 		'Add_coupon_code_in_cart',
 		{ tag: ['@cart', '@coupon-code', '@cold'] },
-		async ({ page, browserName }) => {
+		async ({ page }) => {
+			const discountCode = assertCouponCodeConfigured();
 			const cart = new CartPage(page);
-			const discountCode = getCouponCode(browserName);
 
 			await cart.applyDiscountCode(discountCode);
 		},
@@ -147,14 +144,13 @@ test.describe('Cart functionalities (guest)', () => {
 	/**
 	 * Test: A guest removes a coupon code from their cart.
 	 * @param page - Playwright page instance used to interact with the website.
-	 * @param browserName - Name of browser running tests. Used to retrieve coupon code.
 	 */
 	test(
 		'Remove_coupon_code_from_cart',
 		{ tag: ['@cart', '@coupon-code', '@cold'] },
-		async ({ page, browserName }) => {
+		async ({ page }) => {
+			const discountCode = assertCouponCodeConfigured();
 			const cart = new CartPage(page);
-			const discountCode = getCouponCode(browserName);
 
 			await cart.applyDiscountCode(discountCode);
 			await cart.removeDiscountCode();

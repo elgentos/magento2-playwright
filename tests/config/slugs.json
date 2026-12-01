@@ -19,7 +19,8 @@
 		},
 		"category": {
 			"index": "/women.html",
-			"subcategory": "/gear/fitness-equipment.html"
+			"subcategory": "/gear/fitness-equipment.html",
+			"attributeFilter": "size=M"
 		},
 		"checkout": {
 			"index": "/checkout/",

@@ -47,6 +47,13 @@ class Install {
 			HTTP_AUTH_PASSWORD: { default: 'dev' },
 			MAGENTO_EXISTING_ACCOUNT_PASSWORD: { default: 'Test1234!' },
 			MAGENTO_EXISTING_ACCOUNT_CHANGED_PASSWORD: { default: 'Change1234!' },
+			// One customer account per parallel worker (the suite is designed for 2).
+			// The review environment provisions them; until it does, the setup
+			// project creates any that are missing, with these credentials.
+			PLAYWRIGHT_CUSTOMER_EMAIL: { default: 'playwright1@example.com' },
+			PLAYWRIGHT_CUSTOMER_PASSWORD: { default: 'Test1234!' },
+			PLAYWRIGHT_CUSTOMER2_EMAIL: { default: 'playwright2@example.com' },
+			PLAYWRIGHT_CUSTOMER2_PASSWORD: { default: 'Test1234!' },
 			COOKIE_CONSENT_CMP_HOST: { default: '' },
 		};
 

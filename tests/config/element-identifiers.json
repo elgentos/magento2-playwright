@@ -14,7 +14,6 @@
 				"adminMenu": ".admin__menu",
 				"configTabs": "#system_config_tabs",
 				"message": "#messages .message div",
-				"modalHeader": ".modal-header",
 				"couponSearch": "#promo_quote_grid_filter_coupon_code"
 			},
 			"login": {
@@ -304,7 +303,6 @@
 				"configurableProduct": "Inez Full Zip Jacket",
 				"fullScreenOpen": "Click to view image in",
 				"fullScreenClose": "Close fullscreen",
-				"thumbnail": "View larger image",
 				"nextImage": "Next image"
 			},
 			"register": {

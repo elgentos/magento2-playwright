@@ -94,15 +94,16 @@ export class LoginPage {
 		await this.loginFormFields.emailField.fill(email);
 		await this.loginFormFields.passwordField.fill(password);
 		await this.loginFormFields.loginButton.press('Enter');
-		await this.page.waitForLoadState('networkidle');
 
-		// Assertion to confirm the login attempt failed.
+		if (errorMessage) {
+			await new NotificationValidatorUtils(this.page).validate(errorMessage);
+		}
+
 		await expect(this.page, 'Should stay on login page').toHaveURL(
 			slugToRegex(slugs.frontend.account.login),
 		);
-		if (errorMessage) {
-			await new NotificationValidatorUtils(this.page).validate(errorMessage);
-		} else {
+
+		if (!errorMessage) {
 			const validationMessage = await this.loginFormFields.passwordField.evaluate(
 				(field: HTMLInputElement) => field.validationMessage,
 			);

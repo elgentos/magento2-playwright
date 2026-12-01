@@ -7,6 +7,7 @@ import { slugToRegex } from '@utils/url.utils';
 import { parsePrice } from '@utils/price.utils';
 import MagewireUtils from '@utils/magewire.utils';
 import NotificationValidatorUtils from '@utils/notificationValidator.utils';
+import { assertCouponCodeAccepted } from '@utils/preflight.utils';
 
 export class CheckoutPage extends MagewireUtils {
 	constructor(public readonly page: Page) {
@@ -267,6 +268,12 @@ export class CheckoutPage extends MagewireUtils {
 		await applyCodeButton.click();
 		await this.waitForMagewireRequests();
 
+		// Fail with a setup hint if the store rejected the code as invalid.
+		await assertCouponCodeAccepted(this.page, code, {
+			accepted: outcomeMarker.checkout.couponAppliedNotification,
+			rejected: outcomeMarker.checkout.incorrectDiscountNotification,
+		});
+
 		// Final assertions: notification visible, 'cancel coupon' button is visible, discountfield has code filled in.
 		await new NotificationValidatorUtils(this.page).validate(
 			outcomeMarker.checkout.couponAppliedNotification,
@@ -474,8 +481,7 @@ export class CheckoutPage extends MagewireUtils {
 		// If the default country !== the country we're using in this test, select our country of choice.
 		if (country !== defaultSelectedCountry) {
 			await countrySelector.selectOption({ label: country });
-			// Add a 5 second wait to allow the region dropdown/field to update.
-			await this.page.waitForTimeout(5000);
+			await this.waitForMagewireRequests();
 		}
 
 		// Select state of region based on the country used in the test
@@ -485,9 +491,6 @@ export class CheckoutPage extends MagewireUtils {
 		} else {
 			await expect(regionInputField, `Dropdown should not be visible`).toBeHidden();
 			await stateDropDown.selectOption(faker.location.state());
-			// Timeout because Alpine uses an @input.debounce to delay the activation of the event
-			// Standard debounce is 250ms.
-			await this.page.waitForTimeout(1000);
 		}
 
 		// Wait for any Magewire updates
