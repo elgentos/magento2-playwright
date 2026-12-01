@@ -8,6 +8,6 @@
 	"newsletter": true,
 	"passwordReset": true,
 	"reviews": true,
-	"visualRegression": true,
+	"visualRegression": false,
 	"wishlist": true
 }

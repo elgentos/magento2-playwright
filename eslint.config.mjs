@@ -111,7 +111,7 @@ export default tseslint.config(
 			'playwright/no-page-pause': 'error',
 			'playwright/missing-playwright-await': 'error',
 			'playwright/no-wait-for-timeout': 'warn',
-			'playwright/no-networkidle': 'warn',
+			'playwright/no-networkidle': 'error',
 			'playwright/no-force-option': 'warn',
 			'playwright/no-eval': 'warn',
 			'playwright/no-useless-await': 'warn',
