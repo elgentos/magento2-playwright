@@ -156,7 +156,7 @@ class ApiClient {
 		const searchResponse = await this.get(
 			`/rest/V1/customers/search` +
 				`?searchCriteria[filterGroups][0][filters][0][field]=email` +
-				`&searchCriteria[filterGroups][0][filters][0][value]=${item}` +
+				`&searchCriteria[filterGroups][0][filters][0][value]=${encodeURIComponent(item)}` +
 				`&searchCriteria[filterGroups][0][filters][0][conditionType]=eq`,
 		);
 

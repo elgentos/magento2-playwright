@@ -100,8 +100,13 @@ evaluated during collection, before `globalSetup` has written the seed. Use
 `guestTest` instead.
 
 The authenticated object:
-- Logs in as a pre-provisioned account chosen by worker index
-  (`playwright+{parallelIndex}@example.com`, created by `init.setup.ts`).
+- Logs in as a pre-provisioned account chosen by worker index: worker 0 uses
+  `PLAYWRIGHT_CUSTOMER_EMAIL`/`_PASSWORD`, worker *n* uses
+  `PLAYWRIGHT_CUSTOMER{n+1}_*` (see `getCustomerAccount()` in
+  `@utils/preflight.utils`). The suite is designed for 2 workers, so two
+  accounts. `init.setup.ts` creates any configured account that is missing,
+  until the review environment provisions them (#602). Before logging in, the
+  fixture verifies through the API that the account exists.
 - Stores auth state in `.auth/{projectName}/worker_{parallelIndex}.json`, so
   chromium, firefox and webkit never share a *state file*. They do still share
   the Magento *customer* at a given index, which is safe because no spec

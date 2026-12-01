@@ -26,7 +26,7 @@ import { requireEnv, getHttpCredentials, getConsentCmpHost } from '@utils/env.ut
 import { inputValues, slugs, UIReference } from '@config';
 import { slugToRegex } from '@utils/url.utils';
 import { seedCart, type CartSeedItem } from '@utils/cart.utils';
-import { assertCustomerAccountsConfigured } from '@utils/preflight.utils';
+import { assertCustomerAccountAvailable, getCustomerAccount } from '@utils/preflight.utils';
 import { getConsentCookies, guestStorageState, workerAuthStatePath } from '@fixtures/storage-state';
 
 export * from '@playwright/test';
@@ -146,9 +146,9 @@ export const test = baseTest
 						.catch(() => false);
 
 					if (!isLoggedIn) {
-						const id = test.info().parallelIndex;
-						const username = `playwright+${id}@${inputValues.account.emailDomain}`;
-						const password = requireEnv('MAGENTO_EXISTING_ACCOUNT_PASSWORD');
+						const { email: username, password } = getCustomerAccount(
+							test.info().parallelIndex,
+						);
 
 						await page.goto(slugs.frontend.account.login, { waitUntil: 'load' });
 						await page
@@ -181,11 +181,12 @@ export const test = baseTest
 		// Authenticate once per worker with a worker-scoped fixture.
 		workerStorageState: [
 			async ({ browser }, use) => {
-				// Fail before any login attempt (and before reusing a cached session)
-				// when the pre-provisioned customer accounts are not configured.
-				assertCustomerAccountsConfigured();
-
 				const id = test.info().parallelIndex;
+
+				// Fail before any login attempt (and before reusing a cached session)
+				// when this worker's customer account is not configured or does not
+				// exist in Magento.
+				const customerAccount = await assertCustomerAccountAvailable(id);
 				const fileName = workerAuthStatePath(test.info().project.name, id);
 
 				// Check if the user is actually logged in
@@ -258,11 +259,11 @@ export const test = baseTest
 
 				const page = await context.newPage();
 
-				// One pre-provisioned account per parallel index; init.setup.ts creates
-				// them (playwright+0@ … playwright+12@) through the Magento API.
+				// One pre-provisioned account per parallel index, read from the
+				// PLAYWRIGHT_CUSTOMER*_EMAIL / _PASSWORD variables.
 				const account = {
-					username: `playwright+${id}@${inputValues.account.emailDomain}`,
-					password: requireEnv(`MAGENTO_EXISTING_ACCOUNT_PASSWORD`),
+					username: customerAccount.email,
+					password: customerAccount.password,
 				};
 
 				const emailField = page.getByRole('textbox', {

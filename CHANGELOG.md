@@ -3,7 +3,142 @@
 All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [8.0.0] - 2026-12-01
+
+This release keeps the `base-tests/` + `tests/` layout of 7.x. It is a major
+version because existing installs need configuration changes before the suite
+runs again. See README → "Migrating from 7.x".
+
+### Breaking
+
+- **One customer account per worker, from new environment variables.** The
+  suite is designed for 2 parallel workers. Worker 1 logs in with
+  `PLAYWRIGHT_CUSTOMER_EMAIL` / `PLAYWRIGHT_CUSTOMER_PASSWORD`
+  (`playwright1@example.com`), worker 2 with `PLAYWRIGHT_CUSTOMER2_EMAIL` /
+  `PLAYWRIGHT_CUSTOMER2_PASSWORD` (`playwright2@example.com`). This replaces
+  the 13 accounts `playwright+{n}@elgentos.nl` with
+  `MAGENTO_EXISTING_ACCOUNT_PASSWORD`. Before logging in, the auth fixture and
+  every test that logs in verify that the variables are set and that the
+  account exists in Magento. If not, the test fails with
+  `Pre-flight check failed`, naming what is missing. Add the variables to
+  `.env` and to your CI variables; `install.js` asks for them. Until the review
+  environment provisions the accounts, `init.setup.ts` creates any configured
+  account that is missing. The old `playwright+{n}` accounts are left in
+  Magento, unused.
+- **`workers: 2` by default.** `playwright.config.example.ts` sets it, but
+  `build.js` never overwrites an existing `playwright.config.ts`: add it
+  yourself. Without it, Playwright starts a worker per two CPU cores, and every
+  worker beyond the second fails its pre-flight check. To run more workers,
+  provision an account per extra worker (`PLAYWRIGHT_CUSTOMER3_*`, …); see
+  README → Tips → "Running more than 2 workers".
+- **Throwaway accounts use a configurable domain.** The accounts
+  `account.spec.ts` creates for credential changes use
+  `inputValues.account.emailDomain` (default `example.com`) instead of
+  `elgentos.nl`.
+- **One coupon code instead of one per browser.** `inputValues.coupon.codes`
+  (`CHROMIUM321`, `FIREFOX321`, `WEBKIT321`) is replaced by
+  `inputValues.coupon.code` (default `PWE2ETEST`), and the cart price rule is
+  now named `coupon for playwright e2e tests`. An override of `coupon.codes`
+  in a store's `tests/config/` is ignored; move it to `coupon.code`. The old
+  per-browser coupons are not removed from Magento.
+- **`setup.spec.ts` and `getCouponCode()` removed.** Setup runs as the `setup`
+  project (`init.setup.ts`) since 7.0.0; `setup.spec.ts` was excluded from
+  every run. `getCouponCode()` in `@utils/env.utils` and its
+  `MAGENTO_COUPON_CODE_PATTERN` variable were only used there.
+- **`isLocalhost()` removed** from `@utils/url.utils`. The category filter
+  test no longer looks at the hostname to choose between `size=168` and
+  `size=M`; it waits for the new slug `slugs.frontend.category.attributeFilter`
+  (default `size=M`). An environment without SEO-friendly filter URLs, such as
+  a local install, overrides it, e.g. `"attributeFilter": "size=168"`. See
+  README → "Before you run".
+- **`ProductPage.lightboxElements` changed shape.** `thumbnails` is gone; the
+  getter now returns `{ fullScreenOpener, lightbox, fullScreenCloser, image,
+  nextButton }`, scoped to the lightbox dialog. The opener and close-button
+  selectors moved from the POM to config
+  (`UIReference.selectors.frontend.product.lightboxOpener`,
+  `lightboxCloseButton`, `lightboxImage`), plus the button label
+  `UIReference.text.frontend.product.nextImage`.
+- **The `visualRegression` toggle is now off by default.** Set
+  `"visualRegression": true` in `tests/config/test-toggles.json` to keep
+  running the visual regression tests.
+
+### Added
+
+- Password reset test `Reset_forgotten_password` in `account.spec.ts`
+  (`@account-credentials`, `@hot`). It requests a reset, follows the link from
+  the delivered mail, sets a new password and verifies the new and old
+  password against the customer token API.
+  - New POM `PasswordResetPage` (`@poms/frontend/passwordreset.page`).
+  - New util `@utils/mail.utils`: a Mailpit client (`MailClient`,
+    `createMailClient()`, `extractUrl()`, `parseMailApiUrl()`). The suite
+    never deletes mail.
+  - New optional environment variable `MAIL_API_URL`. When it is empty, the
+    test skips.
+  - New toggle `passwordReset`.
+  - New config keys `slugs.frontend.account.forgotPassword` and
+    `createPassword`, `UIReference.text.frontend.passwordReset.*` and
+    `outcomeMarker.passwordReset.*`.
+- Cart fixtures `cartWithSimpleProduct` and `cartWithConfigurableProduct` on
+  both `test` and `guestTest`. They put a known cart in place over HTTP, in the
+  browser's own session, instead of clicking through the product page. They
+  clear the cart first, choose a purchasable variant for a configurable product
+  and verify the result. The underlying `seedCart()` is exported from
+  `@utils/cart.utils`. Quantities come from the new
+  `inputValues.product.simpleProductQuantity` and
+  `configurableProductQuantity`.
+- Pre-flight checks and account helpers in `@utils/preflight.utils`:
+  - `getCustomerAccount(parallelIndex)` and `getConfiguredCustomerAccounts()`
+    read the per-worker accounts from the environment.
+  - `assertCustomerAccountExists(email)` checks an account through the REST
+    API; `assertCustomerAccountAvailable(parallelIndex)` combines both and
+    returns the account.
+  - `assertCouponCodeConfigured()` fails when `inputValues.coupon.code` is
+    empty.
+  - `assertCouponCodeAccepted()`: when the store rejects the configured
+    coupon, the cart and checkout coupon tests fail with a message that points
+    at the coupon setup instead of at the shop.
+- `parsePrice()` in `@utils/price.utils`: reads a price from storefront text
+  independent of currency position and number format (`1,234.56` and
+  `1.234,56`), including negative discounts.
+- `ApiClient.clearStaleAccounts(email)`: deletes a customer by email address
+  when it exists.
+- README sections "Debugging a run", "Selecting what runs" (tags and the
+  toggle table), "Setting up the mail tests", "Tips" and "Migrating from 7.x",
+  and guidance on SEO-friendly URLs and test data in "Before you run".
+
+### Changed
+
+- `checkout.spec.ts`, `minicart.spec.ts` and `shoppingcart.spec.ts` start from
+  a seeded cart instead of adding a product through the UI. The add-to-cart
+  coverage itself stays in `Add_product_to_cart`, which now lives in its own
+  group `Cart filling (guest)` so it still starts from an empty cart.
+- `CheckoutPage.getPriceValue()` uses `parsePrice()`; it only understood a `$`
+  prefix before. `CartPage.calculateProductPricesAndCompare()` compares
+  numbers instead of rebuilt price strings.
+- The lightbox test pages through up to three images with the "next image"
+  button instead of clicking each thumbnail, and waits up to 30 seconds for
+  the open and close transitions.
+- Hard waits and `networkidle` waits removed:
+  - `AdminLogin`: the 3-second wait after login. Accordions that do not open
+    on the first click are clicked once more.
+  - `CheckoutPage`: the waits after selecting a country and a state now wait
+    for Magewire.
+  - `LoginPage.loginExpectError()` no longer waits for `networkidle`.
+  - `User_logs_in_with_valid_credentials` polls `mage-cache-storage` for the
+    customer section.
+- `compare.spec.ts`: the hooks are scoped to the tests that need them, so
+  `Add_product_to_wishlist_from_comparison_page` no longer adds two products
+  to compare first. Test titles are unchanged.
+- Visual regression screenshots are taken with animations disabled.
+- `init.setup.ts` finds the admin "incoming message" modal by its dialog role
+  instead of a CSS selector.
+- `tests/config/index.ts` merges the config layers with `lodash.merge`.
+- `Reset_forgotten_password` runs as a guest test, so it no longer logs in a
+  worker account it does not use.
+- `ApiClient.delete()` throws when the response is not successful, and
+  `clearStaleAccounts()` URL-encodes the email address.
+- The keys in `test-toggles.json` and the account slugs in `slugs.json` are
+  sorted alphabetically.
 
 ### Fixed
 
@@ -11,6 +146,49 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   install. `base-tests/utils/global-setup.ts` imports it by a relative path, so
   without it every run failed with a module-not-found error. The file is
   overwritten on each install, so it stays in sync with `base-tests/`.
+- `init.setup.ts` created the test accounts with `MAGENTO_ADMIN_PASSWORD`
+  instead of `MAGENTO_EXISTING_ACCOUNT_PASSWORD`, the password the auth
+  fixture logs in with.
+- The lightbox test timed out on WebKit: its locators also matched the
+  gallery behind the lightbox, and the transition can take several seconds on
+  a loaded runner.
+
+### Removed
+
+- Unused config keys `outcomeMarker.productPage.borderClassRegex`,
+  `UIReference.text.frontend.product.thumbnail` and
+  `UIReference.selectors.admin.common.modalHeader`. An override of them in a
+  store's `tests/config/` is harmless; it is simply no longer read.
+- `AccountPage.ensureAccount()`, which nothing called; use
+  `ApiClient.clearStaleAccounts()` and create the account through the API.
+
+### Dependencies
+
+- `@playwright/test` `^1.57.0` → `^1.65.1`
+- `@axe-core/playwright` `^4.12.1` → `^4.14.1`
+- `@faker-js/faker` `^10.2.0` → `^10.6.0`
+- `@types/node` `^25.5.0` → `^26.6.6`
+- `csv-parse` `^6.1.0` → `^7.0.3`
+- `typescript-eslint` `^8.66.0` → `^8.74.0`
+- New: `lodash.merge` `^4.6.2`, `@types/lodash.merge` `^4.6.9`
+
+### CI
+
+- The debug job checks that the four `PLAYWRIGHT_CUSTOMER*` variables are set.
+  They come straight from the project's CI/CD variables and are deliberately
+  not mapped in `variables:` (`X: "$X"`): for a variable stored as raw, the job
+  would receive the literal text `$X` instead of its value. The test job
+  already runs with `--workers=2`.
+- The debug job's admin-token probe no longer prints the token. On success it
+  logs only the HTTP status and the token's length; on failure it still prints
+  Magento's error message. `Set-Cookie` headers are left out as well.
+
+### Development
+
+- ESLint: `playwright/no-networkidle` is an error instead of a warning, and
+  `playwright/expect-expect` accepts `assert*()` functions as assertions. The
+  `lint:ci` warning baseline dropped from 166 to 122.
+- `.gitignore` ignores `/timing-report/` and all of `docs/`.
 
 ## [7.1.0] - 2026-10-14
 

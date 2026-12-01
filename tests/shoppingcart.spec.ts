@@ -13,13 +13,9 @@ import { CartPage } from '@poms/frontend/shoppingcart.page';
 import { LoginPage } from '@poms/frontend/login.page';
 import { ProductPage } from '@poms/frontend/product.page';
 
-import { requireEnv } from '@utils/env.utils';
-import {
-	assertCouponCodeConfigured,
-	assertCustomerAccountsConfigured,
-} from '@utils/preflight.utils';
+import { assertCouponCodeConfigured, assertCustomerAccountAvailable } from '@utils/preflight.utils';
 import NotificationValidatorUtils from '@utils/notificationValidator.utils';
-import { UIReference, slugs, outcomeMarker, inputValues, toggles } from '@config';
+import { UIReference, slugs, outcomeMarker, toggles } from '@config';
 
 /**
  * Test Group: Putting a product in the cart. Separate from the group below
@@ -76,7 +72,7 @@ test.describe('Cart functionalities (guest)', () => {
 		'Product_remains_in_cart_after_login',
 		{ tag: ['@cart', '@account', '@hot'] },
 		async ({ page }) => {
-			assertCustomerAccountsConfigured();
+			const account = await assertCustomerAccountAvailable(test.info().parallelIndex);
 
 			await test.step('Add another product to cart', async () => {
 				const productpage = new ProductPage(page);
@@ -89,12 +85,8 @@ test.describe('Cart functionalities (guest)', () => {
 			await test.step('Log in with account', async () => {
 				const loginPage = new LoginPage(page);
 
-				const parallelIndex = test.info().parallelIndex;
-				const email = `playwright+${parallelIndex}@${inputValues.account.emailDomain}`;
-				const password = requireEnv('MAGENTO_EXISTING_ACCOUNT_PASSWORD');
-
 				await loginPage.goToLoginPage();
-				await loginPage.login(email, password);
+				await loginPage.login(account.email, account.password);
 			});
 
 			await page.goto(slugs.frontend.cart.index);

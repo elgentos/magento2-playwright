@@ -1,11 +1,11 @@
 # elgentos Magento 2 Playwright E2E Testing Suite
 
-This package/repo contains an end-to-end (E2E) testing suite for Magento 2, powered by [Playwright](https://playwright.dev/). It enables you to quickly set up, run, and extend automated browser tests for your Magento 2 store. Installation is simple via npm, allowing you to seamlessly integrate robust testing into your development workflow.
+This package/repo contains an end-to-end (E2E) testing suite for Magento 2, powered by [Playwright](https://playwright.dev/). It enables you to quickly set up, run, and extend automated browser tests for your Magento 2 store. Installation is simple via npm, allowing you to seamlessly integrate robust testing into your development workflow. The suite is designed to run with **2 parallel workers**, each logging in with its own customer account; see [Tips](#-tips) to run more.
 
 This README will describe how to set up the suite for you. More information can always be found in the wiki.
 
 > ### ⚠️ NOTE: this suite is *not* production-friendly.
-> If you are unsure of what exactly the testing suite does, **do not run in it on your production site**. Some tests will create entries in the database, muddying your data. Additionally, `setup.spec.ts` (deprecated) / `init.setup.ts` will disable various CAPTCHA's on your webshop.
+> If you are unsure of what exactly the testing suite does, **do not run in it on your production site**. Some tests will create entries in the database, muddying your data. Additionally, `init.setup.ts` will disable various CAPTCHA's on your webshop.
 
 
 ---
@@ -18,6 +18,8 @@ This README will describe how to set up the suite for you. More information can 
 - [Running tests](#-running-tests)
 - [Selecting what runs](#-selecting-what-runs)
 - [Setting up the mail tests](#-setting-up-the-mail-tests)
+- [Tips](#-tips)
+- [Migrating from 7.x](#-migrating-from-7x)
 - [Migrating from 6.x](#-migrating-from-6x)
 
 
@@ -84,13 +86,45 @@ npx playwright install-deps
 ## ⏸️ Before you run
 After the installation, a variety of folders will have been created. Most notable in these are `base-tests`, which contain the tests without alteration, and `tests`. **You should never make changes directly to the base-tests folder, as these changes can easily be silently overwritten and may break functionalities.** Since `base-tests` can be updated when you upgrade the package, it's best to review changes after an update. We're working on implementing a report to summarize changes for you; you can also always look at the CHANGELOG.
 
+### Decide whether to run SEO-friendly URLs locally
+
+Several slugs in `slugs.json` are the URLs your store serves *with* its SEO modules active — modules that rewrite URLs into readable ones. On a local install those modules are often not running, so the store serves different URLs and the tests that wait for them fail. Make this choice before your first run:
+
+- **Run the SEO rewrites locally (recommended).** Your local URLs then match the acceptance and production environments, and the default slugs work without overrides.
+- **Run without them.** Override every slug that differs in `tests/config/slugs.json`. The layered-navigation filter is the known case: with SEO rewrites a size filter reads `size=M`, without them Magento uses the option ID, e.g. `size=168`:
+
+```json
+{
+	"frontend": {
+		"category": {
+			"attributeFilter": "size=168"
+		}
+	}
+}
+```
+
+The option ID differs per environment: click the filter once in your browser and copy the parameter from the URL.
+
+### Test data: customer accounts and coupon code
+
+The review environment provisions the customer accounts and the coupon code the suite uses. Until it does, the setup project (`init.setup.ts`) creates whatever is missing. Pre-flight checks verify the data is there before a test starts, so a missing piece fails with a message that names it instead of a timeout somewhere in the shop:
+
+| What | Where | Checked by |
+|---|---|---|
+| Customer accounts, one per worker | `PLAYWRIGHT_CUSTOMER_EMAIL` / `PLAYWRIGHT_CUSTOMER_PASSWORD` (worker 1, default `playwright1@example.com`) and `PLAYWRIGHT_CUSTOMER2_EMAIL` / `PLAYWRIGHT_CUSTOMER2_PASSWORD` (worker 2, default `playwright2@example.com`), in `.env` or as CI variables | The auth fixture and every test that logs in: the variables must be set, and the account must exist in Magento (checked through the REST API) |
+| Coupon code | `inputValues.coupon.code` in `input-values.json` (default `PWE2ETEST`) | The cart and checkout coupon tests: the code must be set, and the store must accept it |
+
+Each worker has its own account because a customer's cart is stored in Magento: two workers sharing an account would empty and fill each other's cart.
+
+Tests that change account credentials (`account.spec.ts`) create their own throwaway accounts; their domain comes from `inputValues.account.emailDomain`.
+
 
 ---
 ## 🤖 Running tests
 The suite runs every test against Chromium, Firefox and WebKit. By default (as defined in `playwright.config.ts`), Playwright will run `global-setup.ts` first to ensure the tests can properly run. Playwright always pulls in the `setup` project first — it is wired as a project dependency, so it runs no matter how you invoke the suite. See the wiki for more information. These two files perform the following actions:
 
 1. `utils/global-setup.ts` will attempt to reject all cookies and have that persist through a Playwright storageState seed.
-2. `init.setup.ts` will disable the login CAPTCHA, enable multiple logins for admin, create test accounts, and set up coupon codes. You can skip the coupon codes step by adjusting the toggle in `tests/config/test-toggles.json`.
+2. `init.setup.ts` will disable the login CAPTCHA, enable multiple logins for admin, create the configured customer accounts that do not exist yet, and set up the coupon code. You can skip the coupon code step by adjusting the toggle in `tests/config/test-toggles.json`.
 
 To run the tests, `npx playwright test` is all you need:
 
@@ -142,7 +176,7 @@ Setup tests never need to be skipped — they run as a project dependency rather
 
 ### Toggles — permanently disable a capability
 
-Use `tests/config/test-toggles.json` to switch off tests for features your store does not provide. Defaults enable every capability, so coverage is unchanged after upgrading.
+Use `tests/config/test-toggles.json` to switch off tests for features your store does not provide. Every capability is enabled by default, except `visualRegression`: set it to `true` to run the visual regression tests.
 
 Your configuration is deep-merged with the defaults, so list only what differs:
 
@@ -177,8 +211,6 @@ Only the boolean `false` disables a capability. Disabled tests still appear in P
 Some flows can only be verified by reading the mail the store sends. Currently that is the password reset test (`Reset_forgotten_password` in `account.spec.ts`), which follows the reset link out of the delivered message rather than reconstructing it.
 
 These tests need a **mail sink** — a fake SMTP server that accepts mail and exposes it over HTTP instead of delivering it. Without one they skip; they never fail for a missing sink.
-
-The unit tests for the mail client itself (`mail.spec.ts`) are pure functions and need no setup at all.
 
 ### 1. Point the suite at the sink
 
@@ -236,7 +268,7 @@ The same API the suite uses:
 curl -s 'http://localhost:8025/api/v1/messages?limit=10'
 
 # Messages to one recipient
-curl -s --get --data-urlencode 'query=to:playwright_resettest_0@elgentos.nl' \
+curl -s --get --data-urlencode 'query=to:playwright_resettest_0@example.com' \
   http://localhost:8025/api/v1/search
 
 # One message, with decoded Text and HTML bodies
@@ -259,6 +291,46 @@ One consequence: messages accumulate. On MageBox the Mailpit database lives in `
 Only Mailpit is implemented, because that is what MageBox runs. To support another (MailHog, Mailtrap, an IMAP mailbox), copy `tests/utils/mail.utils.ts` into your own `tests/utils/` and reimplement it, keeping the same exports — `MailClient`, `createMailClient()`, `extractUrl()`, `parseMailApiUrl()`. The [file override mechanism](#overriding-a-pom-for-your-store) means no spec changes.
 
 Only `MailClient.waitForLatest()` and `fetchMessage()` are sink-specific; `extractUrl()` parses a message body and is provider-agnostic.
+
+---
+
+## 💡 Tips
+
+### Running more than 2 workers
+
+The suite is designed for 2 workers, because every worker needs its own customer account. A third worker without an account fails its pre-flight check and names the variables it is missing. To run more workers:
+
+1. **Provision an account per extra worker** in Magento — in the review environment, or let the setup project create it (it creates every configured account that is missing).
+2. **Add its credentials to `.env` and your CI variables.** The first worker reads `PLAYWRIGHT_CUSTOMER_*` (no number); worker *n* after it reads `PLAYWRIGHT_CUSTOMER{n}_EMAIL` and `PLAYWRIGHT_CUSTOMER{n}_PASSWORD`. A third worker therefore needs:
+
+```
+PLAYWRIGHT_CUSTOMER3_EMAIL=playwright3@example.com
+PLAYWRIGHT_CUSTOMER3_PASSWORD=
+```
+
+   Number them without gaps: the setup project stops at the first missing number.
+3. **Raise the worker count** in `playwright.config.ts` (`workers: 3`) or on the command line (`npx playwright test --workers=3`). In GitLab CI, also change `--workers=2` in `.gitlab-ci.yml`.
+
+Playwright's `parallelIndex` stays below the worker count, even when a worker restarts after a failure, so a run never needs more accounts than workers.
+
+---
+
+## 🔁 Migrating from 7.x
+Version 8.0.0 keeps the `base-tests/` + `tests/` layout of 7.x, but an existing install needs configuration changes before the suite runs again. See the CHANGELOG for the full list of changes.
+
+> ### **⚠️ Warning:**
+> Create a back-up of the current state of your testing suite before upgrading to version 8.X.X. The table below shows changes that **will break your implementation** if you do not act on them.
+
+| Change | What to do |
+| ----------- | ----------- |
+| The suite logs in with one account per worker from `PLAYWRIGHT_CUSTOMER_EMAIL` / `_PASSWORD` and `PLAYWRIGHT_CUSTOMER2_EMAIL` / `_PASSWORD`, instead of `playwright+{n}@…` with `MAGENTO_EXISTING_ACCOUNT_PASSWORD` | Add the four variables to `.env` and to your CI variables. Without them every authenticated test fails its pre-flight check. Setup creates the accounts when they do not exist yet. |
+| The suite is designed for 2 workers | Add `workers: 2` to your `playwright.config.ts` (`build.js` never overwrites it), or follow [Running more than 2 workers](#running-more-than-2-workers). Without it, Playwright starts a worker per two CPU cores, and every worker beyond the second fails its pre-flight check. |
+| Throwaway accounts in `account.spec.ts` use `inputValues.account.emailDomain` (default `example.com`) instead of `elgentos.nl` | Nothing, unless your mail setup depends on the domain: then set `"account": { "emailDomain": "…" }` in `tests/config/input-values.json`. |
+| `inputValues.coupon.codes` (one per browser) replaced by `inputValues.coupon.code` (`PWE2ETEST`) | Move a `coupon.codes` override in `tests/config/input-values.json` to `coupon.code`. |
+| `setup.spec.ts` and `getCouponCode()` (with `MAGENTO_COUPON_CODE_PATTERN`) removed | Remove imports of `getCouponCode` from your overrides. Setup runs as the `setup` project since 7.0.0. |
+| `isLocalhost()` removed from `@utils/url.utils`; the category filter waits for `slugs.frontend.category.attributeFilter` | Remove the import from your overrides. Without SEO-friendly URLs, override `attributeFilter` — see [Before you run](#-before-you-run). |
+| `ProductPage.lightboxElements` no longer has `thumbnails`; the lightbox selectors moved to `UIReference.selectors.frontend.product` | Update POM overrides that use `thumbnails`, and move custom lightbox selectors to `tests/config/element-identifiers.json`. |
+| `visualRegression` toggle is off by default | Set `"visualRegression": true` in `tests/config/test-toggles.json` to keep running the visual regression tests. |
 
 ---
 
