@@ -174,9 +174,14 @@ runs again. See README → "Migrating from 7.x".
 
 ### CI
 
-- `.gitlab-ci.yml` passes the four `PLAYWRIGHT_CUSTOMER*` variables to the
-  test job (which already runs with `--workers=2`), and the debug job checks
-  that they are set.
+- The debug job checks that the four `PLAYWRIGHT_CUSTOMER*` variables are set.
+  They come straight from the project's CI/CD variables and are deliberately
+  not mapped in `variables:` (`X: "$X"`): for a variable stored as raw, the job
+  would receive the literal text `$X` instead of its value. The test job
+  already runs with `--workers=2`.
+- The debug job's admin-token probe no longer prints the token. On success it
+  logs only the HTTP status and the token's length; on failure it still prints
+  Magento's error message. `Set-Cookie` headers are left out as well.
 
 ### Development
 
