@@ -7,6 +7,7 @@ import { ComparePage } from '@poms/frontend/compare.page';
 import { LoginPage } from '@poms/frontend/login.page';
 import { ProductPage } from '@poms/frontend/product.page';
 import { requireEnv } from '@utils/env.utils';
+import { assertCustomerAccountsConfigured } from '@utils/preflight.utils';
 import NotificationValidatorUtils from '@utils/notificationValidator.utils';
 import { slugToRegex } from '@utils/url.utils';
 
@@ -115,20 +116,20 @@ test.describe(() => {
 		await comparePage.removeProductFromCompare(UIReference.text.frontend.product.simpleProduct);
 	});
 
-	/**
-	 * @feature Add product to wishlist from the comparison page
-	 * @scenario User adds a product to their wishlist from the comparison page
-	 * @given I am on the comparison page and have a product in my comparison list
-	 *  @and I am logged in
-	 * @when I click the 'add to wishlist' button
-	 * @then I should see a notification that the product has been added to my wishlist
-	 */
-	test(
-		'Add_product_to_wishlist_from_comparison_page',
-		{ tag: ['@comparison-page', '@hot'] },
-		async ({ page }) => {
-			test.skip(toggles.compare === false, 'Disabled by test toggle: compare');
-			test.skip(toggles.wishlist === false, 'Disabled by test toggle: wishlist');
+/**
+ * @feature Add product to wishlist from the comparison page
+ * @scenario User adds a product to their wishlist from the comparison page
+ * @given I am on the comparison page and have a product in my comparison list
+ *  @and I am logged in
+ * @when I click the 'add to wishlist' button
+ * @then I should see a notification that the product has been added to my wishlist
+ */
+test(
+	'Add_product_to_wishlist_from_comparison_page',
+	{ tag: ['@comparison-page', '@hot'] },
+	async ({ page, browserName }) => {
+		test.skip(toggles.wishlist === false, 'Disabled by test toggle: wishlist');
+		assertCustomerAccountsConfigured();
 
 			await test.step('Log in with account', async () => {
 				const id = test.info().parallelIndex;

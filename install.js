@@ -47,6 +47,13 @@ class Install {
 			HTTP_AUTH_PASSWORD: { default: 'dev' },
 			MAGENTO_EXISTING_ACCOUNT_PASSWORD: { default: 'Test1234!' },
 			MAGENTO_EXISTING_ACCOUNT_CHANGED_PASSWORD: { default: 'Change1234!' },
+			// Pre-provisioned customer accounts. No defaults on purpose: the review
+			// environment creates them, and a placeholder would only get past the
+			// pre-flight check to fail later at login.
+			PLAYWRIGHT_CUSTOMER_EMAIL: { default: '' },
+			PLAYWRIGHT_CUSTOMER_PASSWORD: { default: '' },
+			PLAYWRIGHT_CUSTOMER2_EMAIL: { default: '' },
+			PLAYWRIGHT_CUSTOMER2_PASSWORD: { default: '' },
 			COOKIE_CONSENT_CMP_HOST: { default: '' },
 		};
 

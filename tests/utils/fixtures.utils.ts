@@ -26,6 +26,7 @@ import { requireEnv, getHttpCredentials, getConsentCmpHost } from '@utils/env.ut
 import { inputValues, slugs, UIReference } from '@config';
 import { slugToRegex } from '@utils/url.utils';
 import { seedCart, type CartSeedItem } from '@utils/cart.utils';
+import { assertCustomerAccountsConfigured } from '@utils/preflight.utils';
 import { getConsentCookies, guestStorageState, workerAuthStatePath } from '@fixtures/storage-state';
 
 export * from '@playwright/test';
@@ -180,6 +181,10 @@ export const test = baseTest
 		// Authenticate once per worker with a worker-scoped fixture.
 		workerStorageState: [
 			async ({ browser }, use) => {
+				// Fail before any login attempt (and before reusing a cached session)
+				// when the pre-provisioned customer accounts are not configured.
+				assertCustomerAccountsConfigured();
+
 				const id = test.info().parallelIndex;
 				const fileName = workerAuthStatePath(test.info().project.name, id);
 

@@ -94,7 +94,8 @@ export default tseslint.config(
 			'playwright/no-conditional-in-test': 'warn',
 			// Permit capability skips while reporting permanently disabled tests.
 			'playwright/no-skipped-test': ['warn', { allowConditional: true, disallowFixme: true }],
-			'playwright/expect-expect': 'warn',
+			// Pre-flight checks (assertCouponCodeConfigured(), ...) are assertions too.
+			'playwright/expect-expect': ['warn', { assertFunctionPatterns: ['^assert[A-Z]'] }],
 			'playwright/no-conditional-expect': 'warn',
 			'playwright/prefer-hooks-on-top': 'warn',
 		},

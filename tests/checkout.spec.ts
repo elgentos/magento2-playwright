@@ -9,7 +9,8 @@ import { CheckoutPage } from '@poms/frontend/checkout.page';
 
 import { faker } from '@faker-js/faker';
 import MagewireUtils from '@utils/magewire.utils';
-import { UIReference, slugs, inputValues, toggles } from '@config';
+import { assertCouponCodeConfigured } from '@utils/preflight.utils';
+import { UIReference, slugs, toggles } from '@config';
 
 /**
  * Test Group: Checkout tests
@@ -131,19 +132,13 @@ guestTest.describe('Checkout (guest)', () => {
 	/**
 	 * Test: a guest adds a coupon code in the checkout
 	 * @param page - Playwright page instance used to interact with the website.
-	 * @param browserName - name of the browser running the test. Used for the coupon code.
 	 */
 	guestTest(
 		'Add_coupon_code_in_checkout',
 		{ tag: ['@checkout', '@coupon-code', '@cold'] },
-		async ({ page, browserName }) => {
+		async ({ page }) => {
 			const checkout = new CheckoutPage(page);
-			const browserEngine = browserName?.toUpperCase() || 'UNKNOWN';
-			const discountCode = inputValues.coupon.codes[browserEngine];
-			expect(
-				discountCode,
-				`No coupon code in inputValues.coupon.codes for "${browserEngine}"`,
-			).toBeTruthy();
+			const discountCode = assertCouponCodeConfigured();
 
 			await checkout.applyDiscountCodeCheckout(discountCode);
 		},
@@ -183,19 +178,13 @@ guestTest.describe('Checkout (guest)', () => {
 	/**
 	 * Test: Guest removes coupon code from checkout
 	 * @param page - Playwright page instance used to interact with the website.
-	 * @param browserName - name of the browser running the test. Used for the coupon code.
 	 */
 	guestTest(
 		'Remove_coupon_code_from_checkout',
 		{ tag: ['@checkout', '@coupon-code', '@cold'] },
-		async ({ page, browserName }) => {
+		async ({ page }) => {
 			const checkout = new CheckoutPage(page);
-			const browserEngine = browserName?.toUpperCase() || 'UNKNOWN';
-			const discountCode = inputValues.coupon.codes[browserEngine];
-			expect(
-				discountCode,
-				`No coupon code in inputValues.coupon.codes for "${browserEngine}"`,
-			).toBeTruthy();
+			const discountCode = assertCouponCodeConfigured();
 
 			await checkout.applyDiscountCodeCheckout(discountCode);
 			await checkout.removeDiscountCode();

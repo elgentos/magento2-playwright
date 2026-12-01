@@ -21,13 +21,9 @@
 		"contactFormMessage": "Hello! I am filling out this form as a test only. Feel free to ignore this message."
 	},
 	"coupon": {
-		"couponCodeRuleName": "Test coupon",
+		"couponCodeRuleName": "coupon for playwright e2e tests",
 		"couponType": "Specific Coupon",
-		"codes": {
-			"CHROMIUM": "CHROMIUM321",
-			"FIREFOX": "FIREFOX321",
-			"WEBKIT": "WEBKIT321"
-		}
+		"code": "PWE2ETEST"
 	},
 	"addressCountries": ["Netherlands", "United Kingdom", "United States"],
 	"admin": {

@@ -6,6 +6,7 @@ import { UIReference, slugs, toggles, inputValues } from '@config';
 import { ProductPage } from '@poms/frontend/product.page';
 import { LoginPage } from '@poms/frontend/login.page';
 import { requireEnv } from '@utils/env.utils';
+import { assertCustomerAccountsConfigured } from '@utils/preflight.utils';
 
 test.describe('Product page tests', { tag: '@product' }, () => {
 	test('Add_product_to_compare', { tag: '@cold' }, async ({ page }) => {
@@ -19,6 +20,8 @@ test.describe('Product page tests', { tag: '@product' }, () => {
 
 	test('Add_product_to_wishlist', { tag: '@hot' }, async ({ page, browserName }) => {
 		test.skip(toggles.wishlist === false, 'Disabled by test toggle: wishlist');
+		assertCustomerAccountsConfigured();
+
 		/**
 		 * This test is currently (October 2025) set to be fixed, since it causes regular timeouts.
 		 * Various fixes have been tried, unsuccessfully.
