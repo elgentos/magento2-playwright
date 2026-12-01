@@ -1,15 +1,17 @@
 {
 	"frontend": {
 		"account": {
-			"overview": "/customer/account/",
-			"edit": "/customer/account/edit/",
-			"changePassword": "/customer/account/edit/changepass/1/",
-			"create": "/customer/account/create/",
-			"login": "/customer/account/login/",
 			"addressBook": "/customer/address",
 			"addressIndex": "/customer/address/index",
 			"addressNew": "/customer/address/new",
-			"orderHistory": "/sales/order/history/"
+			"changePassword": "/customer/account/edit/changepass/1/",
+			"create": "/customer/account/create/",
+			"createPassword": "/customer/account/createpassword/",
+			"edit": "/customer/account/edit/",
+			"forgotPassword": "/customer/account/forgotpassword/",
+			"login": "/customer/account/login/",
+			"orderHistory": "/sales/order/history/",
+			"overview": "/customer/account/"
 		},
 		"cart": {
 			"index": "/checkout/cart/",
