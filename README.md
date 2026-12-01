@@ -16,6 +16,8 @@ This README will describe how to set up the suite for you. More information can 
 - [Installing the suite](#-installing-the-suite)
 - [Before you run](#-before-you-run)
 - [Running tests](#-running-tests)
+- [Selecting what runs](#-selecting-what-runs)
+- [Setting up the mail tests](#-setting-up-the-mail-tests)
 - [Migrating from 6.x](#-migrating-from-6x)
 
 
@@ -104,10 +106,162 @@ npx playwright test --grep "@hot"
 npx playwright test --project=chromium
 ```
 
-See the wiki for more in-depth information.
+### Debugging a run
 
+[UI mode](https://playwright.dev/docs/running-tests#debug-tests-in-ui-mode) is the default way to develop and debug tests — it shows you what the browser is doing step by step:
+
+```bash
+npx playwright test --ui
+```
+
+When you would rather run headless and inspect afterwards, collect a trace instead:
+
+```bash
+npx playwright test --trace on
+```
 
 ---
+
+## 🎯 Selecting what runs
+
+There are two mechanisms, and they solve different problems. Use **tags** for a one-off selection on the command line; use **toggles** to permanently switch off a capability your store does not have.
+
+### Tags — one-off selection
+
+Most tests carry a tag, so you can run or skip a group. Coupon code tests, for example, are tagged `@coupon-code`:
+
+```bash
+npx playwright test --grep @coupon-code              # only these
+npx playwright test --grep "@coupon-code|@cart"      # either tag
+npx playwright test --grep-invert @coupon-code       # everything except these
+```
+
+See [Playwright: Tag Annotations](https://playwright.dev/docs/test-annotations#tag-tests) for the full syntax.
+
+Setup tests never need to be skipped — they run as a project dependency rather than as part of the regular suite.
+
+### Toggles — permanently disable a capability
+
+Use `tests/config/test-toggles.json` to switch off tests for features your store does not provide. Defaults enable every capability, so coverage is unchanged after upgrading.
+
+Your configuration is deep-merged with the defaults, so list only what differs:
+
+```json
+{
+	"compare": false,
+	"wishlist": false,
+	"couponCodes": false
+}
+```
+
+| Toggle | Tests affected |
+|---|---|
+| `compare` | Product comparison and comparison-page tests |
+| `wishlist` | Product, account-menu, and comparison-page wishlist tests; comparison-page coverage also requires `compare` |
+| `couponCodes` | Cart and checkout coupon tests, including coupon setup |
+| `newsletter` | Account and footer newsletter tests |
+| `passwordReset` | Password reset test and the setup steps that relax reset throttling; also needs `MAIL_API_URL` (see [Setting up the mail tests](#-setting-up-the-mail-tests)) |
+| `reviews` | Product review tests |
+| `contactForm` | Contact form test |
+| `categoryFilters` | Layered-navigation attribute filter test |
+| `fixedRateShipping` | Price calculation and order flows that require fixed-rate shipping |
+| `checkMoneyOrder` | Payment and order flows that require check/money-order |
+| `visualRegression` | Visual regression tests; regular smoke tests remain enabled |
+
+Only the boolean `false` disables a capability. Disabled tests still appear in Playwright reports as skipped, with a reason, and keep their names and tags — so toggles combine freely with `--grep` and `--grep-invert`.
+
+---
+
+## 📬 Setting up the mail tests
+
+Some flows can only be verified by reading the mail the store sends. Currently that is the password reset test (`Reset_forgotten_password` in `account.spec.ts`), which follows the reset link out of the delivered message rather than reconstructing it.
+
+These tests need a **mail sink** — a fake SMTP server that accepts mail and exposes it over HTTP instead of delivering it. Without one they skip; they never fail for a missing sink.
+
+The unit tests for the mail client itself (`mail.spec.ts`) are pure functions and need no setup at all.
+
+### 1. Point the suite at the sink
+
+```
+MAIL_API_URL=http://localhost:8025
+```
+
+Leave it empty and the mail tests skip, naming the variable in the skip reason. The `passwordReset` toggle in `tests/config/test-toggles.json` switches them off independently of the environment — useful when a store has a sink but you do not want the coverage.
+
+### 2. Make the store deliver there
+
+**On MageBox**, this is already done. Mailpit runs as a global, always-on service, and MageBox writes a `sendmail_path` into each project's PHP-FPM pool that routes `mail()` into it. Confirm with:
+
+```bash
+magebox mailpit status
+# Enabled: yes (always on)   Status: running
+# Web UI:  http://localhost:8025    SMTP: localhost:1025
+
+magebox mailpit open   # opens the inbox in a browser
+```
+
+**On any other environment**, point PHP's `sendmail_path` (or Magento's SMTP settings, if you use an SMTP module) at your sink, then set `MAIL_API_URL` to its HTTP API.
+
+> **Caveat — CLI and cron mail may not arrive.** The MageBox `sendmail_path` above is set on the FPM pool, so it only covers mail sent during a web request. Mail sent from `bin/magento` or from cron uses the CLI `php.ini`, which may point somewhere else entirely. This does not affect the password reset test — Magento sends that mail synchronously inside the storefront request — but it is worth knowing before concluding that a sink is broken.
+
+### 3. Check Magento is not suppressing mail
+
+The most common silent failure is Magento swallowing the message before sendmail is ever reached, which makes a perfectly good sink look broken. Make sure **Disable Email Communications** is `No`:
+
+_Stores → Configuration → Advanced → System → Mail Sending Settings_ (`system/smtp/disable` must be `0`).
+
+### 4. Check the base URL
+
+The test follows the link exactly as Magento wrote it into the mail, which means it points at the store's configured `web/secure/base_url`. On a review environment that can differ from `PLAYWRIGHT_BASE_URL`, in which case the test navigates off the environment under test. Align the two, or expect the flow to leave the site you meant to test.
+
+### Config values you may need to override
+
+| Key | Default | Override when |
+|---|---|---|
+| `outcomeMarker.passwordReset.mailSubjectFragment` | `password` | Your storefront is localised, or its reset subject does not contain the word |
+| `UIReference.text.frontend.passwordReset.submitNewFormLabel` | `Save Address` | You are on Luma, on a Hyvä version that fixed the label, or localised |
+| `slugs.frontend.account.createPassword` | `/customer/account/createpassword/` | Your store does not redirect the mailed URL to lowercase |
+
+Two of those defaults look wrong and are not:
+
+- **`mailSubjectFragment` is a fragment, not a subject.** Provisioning a test customer triggers a Welcome mail into the same mailbox moments before the reset mail, so the wait needs to tell them apart. `password` matches Magento's `Reset your <Store> password` but not `Welcome to <Store>`. Keeping it a fragment lets it survive store-name differences.
+- **`submitNewFormLabel` really is `Save Address`.** Hyvä's `initResetPasswordForm().updateSubmitBtnText()` pulls the address-book translation key onto the create-password form, so that is the label the button actually renders. Magento's stock label is `Set a New Password`. If you override this, check `submitForgottenFormLabel` at the same time.
+
+### Debugging by hand
+
+The same API the suite uses:
+
+```bash
+# Every message in the sink
+curl -s 'http://localhost:8025/api/v1/messages?limit=10'
+
+# Messages to one recipient
+curl -s --get --data-urlencode 'query=to:playwright_resettest_0@elgentos.nl' \
+  http://localhost:8025/api/v1/search
+
+# One message, with decoded Text and HTML bodies
+curl -s http://localhost:8025/api/v1/message/{ID}
+
+# Has anything been delivered at all?
+curl -s http://localhost:8025/api/v1/info
+```
+
+That last one is the quickest way to separate "the sink is not receiving" from "the suite is not finding": if `RuntimeStats.SMTPAccepted` is `0`, nothing ever reached Mailpit and the problem is upstream in step 2 or 3.
+
+### The suite never deletes mail
+
+Reads only, deliberately. A bulk delete empties the entire inbox, and the three browser projects run against one shared sink, so a purge by one worker would delete the mail another is waiting for. Isolation comes from a per-test, per-worker recipient address plus a timestamp captured before the mail is triggered — not from clearing state.
+
+One consequence: messages accumulate. On MageBox the Mailpit database lives in `/tmp` and is cleared when the service restarts, so this is rarely worth thinking about.
+
+### Using a different sink
+
+Only Mailpit is implemented, because that is what MageBox runs. To support another (MailHog, Mailtrap, an IMAP mailbox), copy `tests/utils/mail.utils.ts` into your own `tests/utils/` and reimplement it, keeping the same exports — `MailClient`, `createMailClient()`, `extractUrl()`, `parseMailApiUrl()`. The [file override mechanism](#overriding-a-pom-for-your-store) means no spec changes.
+
+Only `MailClient.waitForLatest()` and `fetchMessage()` are sink-specific; `extractUrl()` parses a message body and is provider-agnostic.
+
+---
+
 ## 🔁 Migrating from 6.x
 Version 7.0.0 brings major breaking changes to the testing suite compared to version 6.x.
 
