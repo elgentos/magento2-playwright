@@ -13,6 +13,7 @@ import { test, expect } from '@playwright/test';
 
 import { requireEnv } from '@utils/env.utils';
 import ApiClient from '@utils/apiClient.utils';
+import { getConfiguredCustomerAccounts } from '@utils/preflight.utils';
 
 import { inputValues, UIReference, toggles } from '@config';
 
@@ -114,37 +115,34 @@ test('Disable_login_captcha_and_enable_multiple_login', async ({ page }) => {
 });
 
 /**
- * Set up test accounts through the Magento API.
+ * Set up the customer accounts the suite logs in with (one per parallel worker,
+ * from the PLAYWRIGHT_CUSTOMER*_EMAIL / _PASSWORD variables) through the
+ * Magento API. Accounts that already exist are left untouched.
  *
+ * The review environment is meant to provision these accounts (see ticket
+ * #602); until it does, this step creates them.
  */
 test(`Create_test_accounts`, { tag: '@api' }, async ({}) => {
-	test.slow(); // Mark as slow to double test time.
+	const accounts = getConfiguredCustomerAccounts();
 
-	const ACCOUNTS_PER_PROJECT = 13;
-	const browserProjects = test
-		.info()
-		.config.projects.map((p) => p.name)
-		.filter((name) => name !== 'setup');
+	expect(
+		accounts.length,
+		`At least one customer account should be configured (PLAYWRIGHT_CUSTOMER_EMAIL / PLAYWRIGHT_CUSTOMER_PASSWORD)`,
+	).toBeGreaterThan(0);
 
 	await test.step(`Creating accounts for general testing`, async () => {
-		// Fetch existing playwright+* accounts so we only create missing ones.
-		const allCustomers = await APIClient.get(
-			`/rest/V1/customers/search` +
-				`?searchCriteria[filterGroups][0][filters][0][field]=email` +
-				`&searchCriteria[filterGroups][0][filters][0][value]=%25playwright%2B%25` +
-				`&searchCriteria[filterGroups][0][filters][0][conditionType]=like`,
-		);
-		const existingEmails = new Set<string>(
-			(allCustomers.items ?? []).map((c: { email: string }) => c.email),
-		);
-
 		const created: string[] = [];
 		const skipped: string[] = [];
 
-		for (let accountId = 0; accountId < ACCOUNTS_PER_PROJECT; accountId++) {
-			const email = `playwright+${accountId}@${inputValues.account.emailDomain}`;
+		for (const { email, password } of accounts) {
+			const existing = await APIClient.get(
+				`/rest/V1/customers/search` +
+					`?searchCriteria[filterGroups][0][filters][0][field]=email` +
+					`&searchCriteria[filterGroups][0][filters][0][value]=${encodeURIComponent(email)}` +
+					`&searchCriteria[filterGroups][0][filters][0][conditionType]=eq`,
+			);
 
-			if (existingEmails.has(email)) {
+			if (existing.items?.length > 0) {
 				skipped.push(email);
 				continue;
 			}
@@ -169,7 +167,7 @@ test(`Create_test_accounts`, { tag: '@api' }, async ({}) => {
 						},
 					],
 				},
-				password: `${requireEnv('MAGENTO_EXISTING_ACCOUNT_PASSWORD')}`,
+				password,
 			};
 
 			await APIClient.post(`/rest/V1/customers`, customerPayload);

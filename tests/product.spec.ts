@@ -1,12 +1,11 @@
 // @ts-check
 
 import { guestTest as test } from '@utils/fixtures.utils';
-import { UIReference, slugs, toggles, inputValues } from '@config';
+import { UIReference, slugs, toggles } from '@config';
 
 import { ProductPage } from '@poms/frontend/product.page';
 import { LoginPage } from '@poms/frontend/login.page';
-import { requireEnv } from '@utils/env.utils';
-import { assertCustomerAccountsConfigured } from '@utils/preflight.utils';
+import { assertCustomerAccountAvailable } from '@utils/preflight.utils';
 
 test.describe('Product page tests', { tag: '@product' }, () => {
 	test('Add_product_to_compare', { tag: '@cold' }, async ({ page }) => {
@@ -20,20 +19,16 @@ test.describe('Product page tests', { tag: '@product' }, () => {
 
 	test('Add_product_to_wishlist', { tag: '@hot' }, async ({ page, browserName }) => {
 		test.skip(toggles.wishlist === false, 'Disabled by test toggle: wishlist');
-		assertCustomerAccountsConfigured();
+		const account = await assertCustomerAccountAvailable(test.info().parallelIndex);
 
 		/**
 		 * This test is currently (October 2025) set to be fixed, since it causes regular timeouts.
 		 * Various fixes have been tried, unsuccessfully.
 		 */
 		await test.step('Log in with account', async () => {
-			const id = test.info().parallelIndex;
-			const user = `playwright+${id}@${inputValues.account.emailDomain}`;
-			const password = requireEnv(`MAGENTO_EXISTING_ACCOUNT_PASSWORD`);
-
 			const loginPage = new LoginPage(page);
 			await loginPage.goToLoginPage();
-			await loginPage.login(user, password);
+			await loginPage.login(account.email, account.password);
 		});
 
 		await test.step('Add product to wishlist', async () => {

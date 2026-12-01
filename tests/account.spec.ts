@@ -153,14 +153,14 @@ guestTest.describe(
 		 * through the link Magento mails them.
 		 *
 		 * Uses its own `playwright_resettest_{parallelIndex}` address, following the
-		 * per-test prefix the two tests above use. Resetting a password on one of
-		 * the shared `playwright_user_{id}` accounts would invalidate the session
+		 * per-test prefix the two tests above use. Resetting the password of one of
+		 * the per-worker PLAYWRIGHT_CUSTOMER* accounts would invalidate the session
 		 * the auth fixture caches for every other spec.
 		 *
 		 * @param page - Playwright page instance used to interact with the website.
 		 * @param request - APIRequestContext instance, used for the token assertions.
 		 */
-		test(
+		guestTest(
 			'Reset_forgotten_password',
 			{ tag: ['@account-credentials', '@hot'] },
 			async ({ page, request }) => {
@@ -168,21 +168,21 @@ guestTest.describe(
 				// reset notification) inside playwright.config.ts's 60s budget. Mark
 				// slow so a genuinely slow run fails with the message of whichever
 				// step timed out, rather than a blunt "Test timeout exceeded".
-				test.slow();
+				guestTest.slow();
 
-				test.skip(
+				guestTest.skip(
 					toggles.passwordReset === false,
 					'Disabled by test toggle: passwordReset',
 				);
-				test.skip(
+				guestTest.skip(
 					!process.env.MAIL_API_URL,
 					'No mail sink configured: set MAIL_API_URL (e.g. http://localhost:8025) in .env',
 				);
 
 				const passwordResetPage = new PasswordResetPage(page);
 
-				const parallelIndex = test.info().parallelIndex;
-				const email = `playwright_resettest_${parallelIndex}@elgentos.nl`;
+				const parallelIndex = guestTest.info().parallelIndex;
+				const email = `playwright_resettest_${parallelIndex}@${inputValues.account.emailDomain}`;
 				const password = requireEnv('MAGENTO_EXISTING_ACCOUNT_PASSWORD');
 				const newPassword = requireEnv('MAGENTO_EXISTING_ACCOUNT_CHANGED_PASSWORD');
 
@@ -197,22 +197,8 @@ guestTest.describe(
 				const mailClient = createMailClient();
 
 				try {
-					// Ensure a fresh account exists with the original password. Mapped
-					// over the results rather than guarded with an `if`, to keep the
-					// conditional out of playwright/no-conditional-in-test's reach —
-					// an empty list simply deletes nothing.
-					const searchResponse = await apiClient.get(
-						`/rest/V1/customers/search` +
-							`?searchCriteria[filterGroups][0][filters][0][field]=email` +
-							`&searchCriteria[filterGroups][0][filters][0][value]=${email}` +
-							`&searchCriteria[filterGroups][0][filters][0][conditionType]=eq`,
-					);
-
-					await Promise.all(
-						(searchResponse.items ?? []).map((customer: { id: number }) =>
-							apiClient.delete(`/rest/V1/customers/${customer.id}`),
-						),
-					);
+					// Ensure a fresh account exists with the original password.
+					await apiClient.clearStaleAccounts(email);
 
 					await apiClient.post('/rest/V1/customers', {
 						customer: {

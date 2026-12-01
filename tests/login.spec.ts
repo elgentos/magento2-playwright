@@ -10,8 +10,7 @@
 import { guestTest as test, expect } from '@utils/fixtures.utils';
 
 import { LoginPage } from '@poms/frontend/login.page';
-import { requireEnv } from '@utils/env.utils';
-import { assertCustomerAccountsConfigured } from '@utils/preflight.utils';
+import { assertCustomerAccountAvailable } from '@utils/preflight.utils';
 
 import { outcomeMarker, inputValues } from '@config';
 
@@ -21,11 +20,9 @@ import { outcomeMarker, inputValues } from '@config';
  * @param page - Playwright page instance used for interacting with the website.
  */
 test('User_logs_in_with_valid_credentials', { tag: '@hot' }, async ({ page }) => {
-	assertCustomerAccountsConfigured();
-
-	const id = test.info().parallelIndex;
-	const user = `playwright+${id}@${inputValues.account.emailDomain}`;
-	const password = requireEnv(`MAGENTO_EXISTING_ACCOUNT_PASSWORD`);
+	const { email: user, password } = await assertCustomerAccountAvailable(
+		test.info().parallelIndex,
+	);
 
 	const loginPage = new LoginPage(page);
 	await loginPage.goToLoginPage();
@@ -44,9 +41,6 @@ test('User_logs_in_with_valid_credentials', { tag: '@hot' }, async ({ page }) =>
 			message: 'Customer section should be written to mage-cache-storage',
 		})
 		.toBeTruthy();
-
-	// // Wait for network idle to ensure cache storage is updated.
-	// await page.waitForLoadState('networkidle');
 
 	const customerData = await page.evaluate(() => {
 		const data = localStorage.getItem('mage-cache-storage');

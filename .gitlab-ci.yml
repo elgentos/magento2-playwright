@@ -28,8 +28,8 @@ variables:
   MAGENTO_EXISTING_ACCOUNT_PASSWORD: "$MAGENTO_EXISTING_ACCOUNT_EMAIL_PASSWORD"
   MAGENTO_EXISTING_ACCOUNT_CHANGED_PASSWORD: "$MAGENTO_EXISTING_ACCOUNT_CHANGED_PASSWORD"
 
-  # Pre-provisioned customer accounts, checked by the pre-flight check before
-  # any test that uses an account.
+  # One customer account per parallel worker (the suite runs with --workers=2):
+  # worker 1 logs in with PLAYWRIGHT_CUSTOMER_*, worker 2 with PLAYWRIGHT_CUSTOMER2_*.
   PLAYWRIGHT_CUSTOMER_EMAIL: "$PLAYWRIGHT_CUSTOMER_EMAIL"
   PLAYWRIGHT_CUSTOMER_PASSWORD: "$PLAYWRIGHT_CUSTOMER_PASSWORD"
   PLAYWRIGHT_CUSTOMER2_EMAIL: "$PLAYWRIGHT_CUSTOMER2_EMAIL"

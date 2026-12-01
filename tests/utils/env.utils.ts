@@ -107,16 +107,6 @@ export function isBasicAuthChallenge(response: Response): boolean {
 }
 
 /**
- * Returns the coupon code for a given browser.
- * Pattern supports {browser} placeholder, e.g. "{browser}321".
- */
-export function getCouponCode(browserName: string): string {
-	const browserEngine = browserName?.toUpperCase() || 'UNKNOWN';
-	const pattern = optionalEnv('MAGENTO_COUPON_CODE_PATTERN', '{browser}321');
-	return pattern.replace('{browser}', browserEngine);
-}
-
-/**
  * Optional host of the third-party consent-manager script, e.g.
  * `consentmanager.net` or `cookiebot.com`. When set, contexts that the auth
  * fixture builds itself abort requests to it, so the banner cannot render in

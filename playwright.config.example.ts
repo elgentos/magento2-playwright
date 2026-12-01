@@ -141,8 +141,10 @@ export default defineConfig({
 	forbidOnly: !!process.env.CI,
 	/* Retry on CI only */
 	retries: process.env.CI ? 2 : 0,
-	/* Opt out of parallel tests on CI. */
-	// workers: process.env.CI ? 1 : undefined,
+	/* The suite is designed for 2 workers: each worker logs in with its own
+	   customer account (PLAYWRIGHT_CUSTOMER_* and PLAYWRIGHT_CUSTOMER2_*).
+	   See README → Tips → "Running more than 2 workers" before raising this. */
+	workers: 2,
 	/* Increase default timeout */
 	timeout: 60_000,
 	/* Reporter to use. See https://playwright.dev/docs/test-reporters */

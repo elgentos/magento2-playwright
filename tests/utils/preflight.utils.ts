@@ -4,12 +4,12 @@
  * Copyright elgentos. All rights reserved.
  * https://elgentos.nl/
  *
- * @fileOverview Pre-flight checks for test data the suite does not create itself.
+ * @fileOverview Pre-flight checks for test data a test depends on.
  *
- * Accounts and coupon codes are provisioned outside the suite (by the review
- * environment), so a test that depends on them has to verify they are there
- * before it starts. Each check fails the test with a message that names the
- * missing piece, so a red test points at the setup instead of at the shop.
+ * Accounts and coupon codes are provisioned by the review environment, so a
+ * test that depends on them has to verify they are there before it starts.
+ * Each check fails the test with a message that names the missing piece, so a
+ * red test points at the setup instead of at the shop.
  *
  * Call these at the start of a test (after any toggle-based skip) or at the
  * start of a fixture that needs the data.
@@ -17,53 +17,147 @@
 
 import { expect, type Page } from '@playwright/test';
 import { UIReference, inputValues } from '@config';
+import ApiClient from '@utils/apiClient.utils';
 
 /**
- * Environment variables holding the credentials of the pre-provisioned
- * customer accounts. All of them must be set and non-empty.
+ * A customer account the suite logs in with.
  */
-export const REQUIRED_CUSTOMER_ENV_VARS = [
-	'PLAYWRIGHT_CUSTOMER_EMAIL',
-	'PLAYWRIGHT_CUSTOMER_PASSWORD',
-	'PLAYWRIGHT_CUSTOMER2_EMAIL',
-	'PLAYWRIGHT_CUSTOMER2_PASSWORD',
-] as const;
+export type CustomerAccount = {
+	email: string;
+	password: string;
+};
 
 /**
- * Fails when any of the customer-account environment variables is missing or
- * empty. Lists every missing variable at once, so one run is enough to see
- * everything that has to be configured.
+ * The suite is designed for this many parallel workers: one pre-provisioned
+ * customer account each. Running more workers needs more accounts — see
+ * README → Tips → "Running more than 2 workers".
  */
-export function assertCustomerAccountsConfigured(): void {
-	const missing = REQUIRED_CUSTOMER_ENV_VARS.filter((name) => !process.env[name]?.trim());
+export const DESIGNED_WORKER_COUNT = 2;
 
-	if (missing.length > 0) {
+/**
+ * Environment-variable prefix of the account for a parallel worker. Worker 0
+ * uses PLAYWRIGHT_CUSTOMER_*, worker n uses PLAYWRIGHT_CUSTOMER{n + 1}_*, so
+ * PLAYWRIGHT_CUSTOMER2_* is worker 1, PLAYWRIGHT_CUSTOMER3_* worker 2, etc.
+ *
+ * @param parallelIndex - the worker's `test.info().parallelIndex`.
+ */
+export function customerAccountEnvPrefix(parallelIndex: number): string {
+	return parallelIndex === 0 ? 'PLAYWRIGHT_CUSTOMER' : `PLAYWRIGHT_CUSTOMER${parallelIndex + 1}`;
+}
+
+/**
+ * Returns the customer account for a parallel worker, read from its
+ * `{prefix}_EMAIL` and `{prefix}_PASSWORD` environment variables.
+ *
+ * Every worker logs in with its own account: a customer's quote is persistent
+ * in Magento, so two workers sharing one account would clear and fill each
+ * other's cart. At any moment, a parallel index belongs to exactly one worker.
+ *
+ * @param parallelIndex - the worker's `test.info().parallelIndex`.
+ * @throws when either variable is missing or empty, naming both.
+ */
+export function getCustomerAccount(parallelIndex: number): CustomerAccount {
+	const prefix = customerAccountEnvPrefix(parallelIndex);
+	const emailVar = `${prefix}_EMAIL`;
+	const passwordVar = `${prefix}_PASSWORD`;
+	const email = process.env[emailVar]?.trim();
+	const password = process.env[passwordVar];
+
+	if (!email || !password?.trim()) {
+		const missing = [emailVar, passwordVar].filter((name) => !process.env[name]?.trim());
+		const workerHint =
+			parallelIndex >= DESIGNED_WORKER_COUNT
+				? ` The suite is designed for ${DESIGNED_WORKER_COUNT} workers; this is worker ` +
+					`${parallelIndex + 1}. Run with --workers=${DESIGNED_WORKER_COUNT}, or provision an ` +
+					`account per extra worker (README → Tips → "Running more than 2 workers").`
+				: '';
+
 		throw new Error(
-			`Pre-flight check failed: the customer account(s) this test needs are not configured. ` +
+			`Pre-flight check failed: no customer account configured for worker ${parallelIndex}. ` +
 				`Missing or empty environment variable(s): ${missing.join(', ')}. ` +
-				`Set them in .env or as CI variables.`,
+				`Set them in .env or as CI variables.${workerHint}`,
 		);
+	}
+
+	return { email, password };
+}
+
+/**
+ * Returns every configured customer account, starting at worker 0 and
+ * stopping at the first worker without an email address.
+ */
+export function getConfiguredCustomerAccounts(): CustomerAccount[] {
+	const accounts: CustomerAccount[] = [];
+
+	for (
+		let parallelIndex = 0;
+		process.env[`${customerAccountEnvPrefix(parallelIndex)}_EMAIL`]?.trim();
+		parallelIndex++
+	) {
+		accounts.push(getCustomerAccount(parallelIndex));
+	}
+
+	return accounts;
+}
+
+/**
+ * Fails when a customer account does not exist in Magento. Without this, a
+ * missing account surfaces on the login form as "The account sign-in was
+ * incorrect", which reads like a shop bug rather than a setup problem.
+ *
+ * @param email - the email address of the account a test is about to log in with.
+ */
+export async function assertCustomerAccountExists(email: string): Promise<void> {
+	const apiClient = await new ApiClient().create();
+
+	try {
+		const response = await apiClient.get(
+			`/rest/V1/customers/search` +
+				`?searchCriteria[filterGroups][0][filters][0][field]=email` +
+				`&searchCriteria[filterGroups][0][filters][0][value]=${encodeURIComponent(email)}` +
+				`&searchCriteria[filterGroups][0][filters][0][conditionType]=eq`,
+		);
+
+		if (!response.items?.length) {
+			throw new Error(
+				`Pre-flight check failed: customer account ${email} does not exist in Magento. ` +
+					`The review environment provisions it; until it does, the setup project ` +
+					`creates it (init.setup.ts → Create_test_accounts). Check that setup ran ` +
+					`against this environment, and that the PLAYWRIGHT_CUSTOMER*_EMAIL ` +
+					`variables match the provisioned accounts.`,
+			);
+		}
+	} finally {
+		await apiClient.dispose();
 	}
 }
 
 /**
- * The one coupon code the suite uses. The review environment provisions it, so
- * the configured value has to match it exactly.
+ * Returns the customer account for a parallel worker after verifying that its
+ * environment variables are set and that the account exists in Magento.
+ *
+ * @param parallelIndex - the worker's `test.info().parallelIndex`.
  */
-export const EXPECTED_COUPON_CODE = 'PWE2ETEST';
+export async function assertCustomerAccountAvailable(
+	parallelIndex: number,
+): Promise<CustomerAccount> {
+	const account = getCustomerAccount(parallelIndex);
+	await assertCustomerAccountExists(account.email);
+	return account;
+}
 
 /**
- * Returns inputValues.coupon.code, and fails when it is not the coupon code the
- * review environment provisions (EXPECTED_COUPON_CODE).
+ * Returns inputValues.coupon.code, and fails when it is missing or empty.
+ * Whether the store accepts the code is checked when it is applied, by
+ * assertCouponCodeAccepted().
  */
 export function assertCouponCodeConfigured(): string {
 	const code: unknown = inputValues.coupon?.code;
 
-	if (code !== EXPECTED_COUPON_CODE) {
+	if (typeof code !== 'string' || !code.trim()) {
 		throw new Error(
-			`Pre-flight check failed: inputValues.coupon.code is ${JSON.stringify(code)}, ` +
-				`but the suite only uses coupon code "${EXPECTED_COUPON_CODE}". ` +
-				`Set inputValues.coupon.code to "${EXPECTED_COUPON_CODE}" in tests/config/input-values.json.`,
+			`Pre-flight check failed: inputValues.coupon.code is ${JSON.stringify(code)}. ` +
+				`Set it in tests/config/input-values.json to a coupon code that exists in Magento.`,
 		);
 	}
 

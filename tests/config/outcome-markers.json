@@ -79,7 +79,6 @@
 		"requestConfirmedText": "If there is an account associated with"
 	},
 	"productPage": {
-		"borderClassRegex": ".* border-primary$",
 		"productAddedNotificationSuffix": "to your shopping cart.",
 		"reviewSubmittedNotification": "You submitted your review for moderation",
 		"simpleProductAddedNotification": "You added"
