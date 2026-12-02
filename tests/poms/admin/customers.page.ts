@@ -1,6 +1,6 @@
 // @ts-check
 
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { UIReference, inputValues, outcomeMarker, slugs } from '@config';
 import { requireEnv } from '@utils/env.utils';
 import NotificationValidatorUtils from '@utils/notificationValidator.utils';
@@ -35,12 +35,13 @@ class AdminCustomers {
 		});
 
 		// loop clicking the 'Customers' button until clicking it show the subnavigation
+		// Retry loop: a short attempt lets toPass() click again; both scale with the test timeout.
 		await expect(async () => {
 			await mainMenuCustomersButton.press('Enter');
 			await expect(allCustomersLink, `Link to "All Customers" is visible`).toBeVisible({
-				timeout: 5000,
+				timeout: test.info().timeout / 20,
 			});
-		}).toPass();
+		}).toPass({ timeout: test.info().timeout / 4 });
 
 		await allCustomersLink.click();
 

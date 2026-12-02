@@ -1,6 +1,6 @@
 // @ts-check
 
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { UIReference, outcomeMarker, slugs } from '@config';
 import { requireEnv } from '@utils/env.utils';
 import { slugToRegex } from '@utils/url.utils';
@@ -28,10 +28,11 @@ class AdminOrders {
 			.getByRole('link', { name: UIReference.text.admin.common.navigation.orders })
 			.first();
 
+		// Retry loop: a short attempt lets toPass() click again; both scale with the test timeout.
 		await expect(async () => {
 			await mainMenuSalesButton.click();
-			await expect(ordersButtonLink).toBeVisible();
-		}).toPass();
+			await expect(ordersButtonLink).toBeVisible({ timeout: test.info().timeout / 20 });
+		}).toPass({ timeout: test.info().timeout / 4 });
 
 		await ordersButtonLink.click();
 
