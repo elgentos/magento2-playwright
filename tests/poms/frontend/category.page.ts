@@ -158,14 +158,14 @@ export class CategoryPage {
 
 		await itemsPerPageButton.selectOption('36');
 		const itemsRegex = /[?&]product_list_limit=36/;
-		await this.page.waitForURL(itemsRegex);
+		// Don't wait for "load": in WebKit it can exceed the navigation timeout on this page,
+		// while the product grid is already rendered. The count assertion below retries.
+		await this.page.waitForURL(itemsRegex, { waitUntil: 'domcontentloaded' });
 
-		const amountOfItems = await productGrid.locator('li').count();
-
-		expect(this.page.url(), `URL should contain ?product_list_limit=36`).toContain(
-			`?product_list_limit=36`,
-		);
-		expect(amountOfItems, `Amount of items on the page should be 36`).toBe(36);
+		await expect(
+			productGrid.locator('li'),
+			'Amount of items on the page should be 36',
+		).toHaveCount(36);
 	}
 
 	/**
