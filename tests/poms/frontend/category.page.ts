@@ -1,6 +1,6 @@
 // @ts-check
 
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { UIReference, slugs } from '@config';
 import { slugToRegex } from '@utils/url.utils';
 
@@ -95,6 +95,7 @@ export class CategoryPage {
 		await attributeFilterButton.scrollIntoViewIfNeeded();
 
 		// Check if the size filter is already opened, if not open it
+		// Retry loop: a short attempt lets toPass() click again; both scale with the test timeout.
 		await expect(async () => {
 			const isExpanded = await attributeFilterButton.getAttribute('aria-expanded');
 
@@ -102,8 +103,8 @@ export class CategoryPage {
 				await attributeFilterButton.click();
 			}
 
-			await expect(attributeOption).toBeVisible();
-		}).toPass();
+			await expect(attributeOption).toBeVisible({ timeout: test.info().timeout / 20 });
+		}).toPass({ timeout: test.info().timeout / 4 });
 
 		await attributeOption.click();
 		await this.page.waitForURL(slugToRegex(slugs.frontend.category.attributeFilter));

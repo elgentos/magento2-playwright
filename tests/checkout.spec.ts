@@ -86,6 +86,9 @@ test.describe('Checkout (logged in user)', () => {
 		'Place_order_for_simple_product',
 		{ tag: ['@simple-product-order', '@hot'] },
 		async ({ page }) => {
+			// Places a real order: the Magewire steps and the wait for the success page
+			// take up to ~35 s on WebKit, too close to the test timeout.
+			test.slow();
 			const checkoutPage = new CheckoutPage(page);
 			const accountPage = new AccountPage(page);
 			await accountPage.ensureCustomerDetails();
@@ -218,7 +221,7 @@ guestTest.describe('Checkout (guest)', () => {
 		'Guest_can_select_payment_methods',
 		{ tag: ['@checkout', '@payment-methods', '@hot'] },
 		async ({ page }) => {
-			// Marking test as slow to allow more time befoure timeout
+			// Fills the checkout and places an order: ~40–50 s, above the test timeout.
 			guestTest.slow();
 			const checkoutPage = new CheckoutPage(page);
 
