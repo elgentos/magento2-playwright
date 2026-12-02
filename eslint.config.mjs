@@ -120,6 +120,28 @@ export default tseslint.config(
 		},
 	},
 
+	// ------------------------------------------------- no base-layer imports
+	// In this repo tests/ *is* the base layer: build.js ships it as base-tests/.
+	// A packaged file importing @base/* would bypass a store's override, and the
+	// alias is deliberately absent from tsconfig.eslint.json.
+	{
+		files: ['tests/**/*.ts'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: ['@base/*'],
+							message:
+								'@base/* is for store overrides only. Import via @poms/*, @utils/*, etc. so overrides are picked up.',
+						},
+					],
+				},
+			],
+		},
+	},
+
 	// --------------------------------------------- untyped config imports
 	{
 		files: ['tests/**/*.ts'],
