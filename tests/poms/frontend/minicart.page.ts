@@ -81,6 +81,7 @@ export class MiniCartPage {
 		await this.editProductButton.click();
 		await expect(this.page).toHaveURL(slugToRegex(slugs.frontend.cart.configure));
 
+		await this.productQuantityField.waitFor(); // ensure element is visible
 		await this.productQuantityField.click();
 		await this.productQuantityField.fill(amount);
 

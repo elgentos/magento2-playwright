@@ -158,14 +158,25 @@ export class CategoryPage {
 
 		await itemsPerPageButton.selectOption('36');
 		const itemsRegex = /[?&]product_list_limit=36/;
-		await this.page.waitForURL(itemsRegex);
+		// Only wait for the navigation to commit: in WebKit, parsing the 36-product page can
+		// delay even DOMContentLoaded past the navigation timeout. Waiting for the commit also
+		// matters below: until then the locators still resolve on the old page, whose limiter
+		// already shows the value just selected.
+		await this.page.waitForURL(itemsRegex, { waitUntil: 'commit' });
 
-		const amountOfItems = await productGrid.locator('li').count();
+		// The limiter sits below the product grid, so it only exists once every product card
+		// above it has been parsed. On the 36-product page (~1.2 MB of HTML) that takes WebKit
+		// longer than the navigation timeout, so this wait gets half the test's budget, which
+		// test.slow() raises.
+		await expect(
+			itemsPerPageButton,
+			'Product list should be fully loaded, showing 36 items per page',
+		).toHaveValue('36', { timeout: test.info().timeout / 2 });
 
-		expect(this.page.url(), `URL should contain ?product_list_limit=36`).toContain(
-			`?product_list_limit=36`,
-		);
-		expect(amountOfItems, `Amount of items on the page should be 36`).toBe(36);
+		await expect(
+			productGrid.locator('li'),
+			'Amount of items on the page should be 36',
+		).toHaveCount(36);
 	}
 
 	/**
