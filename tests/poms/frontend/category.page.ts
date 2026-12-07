@@ -158,14 +158,16 @@ export class CategoryPage {
 
 		await itemsPerPageButton.selectOption('36');
 		const itemsRegex = /[?&]product_list_limit=36/;
-		// Don't wait for "load": in WebKit it can exceed the navigation timeout on this page,
-		// while the product grid is already rendered. The count assertion below retries.
-		await this.page.waitForURL(itemsRegex, { waitUntil: 'domcontentloaded' });
+		// Only wait for the navigation to commit: in WebKit, parsing the 36-product page can
+		// delay even DOMContentLoaded past the navigation timeout. The count assertion below
+		// does the waiting instead, bounded by the navigation timeout rather than the shorter
+		// expect timeout, as the grid is only complete once the whole list has been parsed.
+		await this.page.waitForURL(itemsRegex, { waitUntil: 'commit' });
 
 		await expect(
 			productGrid.locator('li'),
 			'Amount of items on the page should be 36',
-		).toHaveCount(36);
+		).toHaveCount(36, { timeout: test.info().project.use.navigationTimeout });
 	}
 
 	/**
