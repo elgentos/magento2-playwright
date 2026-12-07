@@ -1,6 +1,6 @@
 // @ts-check
 
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { UIReference, inputValues, outcomeMarker } from '@config';
 import NotificationValidatorUtils from '@utils/notificationValidator.utils';
 
@@ -41,13 +41,13 @@ class AdminMarketing {
 		});
 		await expect(mainMenuMarketingButton, `Button for Marketing is visible`).toBeVisible();
 
+		// Retry loop: a short attempt lets toPass() click again; both scale with the test timeout.
 		await expect(async () => {
 			await mainMenuMarketingButton.click();
-			await expect(
-				cartPriceRulesLink,
-				`Button for Cart Price Rules is visible`,
-			).toBeVisible();
-		}).toPass();
+			await expect(cartPriceRulesLink, `Button for Cart Price Rules is visible`).toBeVisible({
+				timeout: test.info().timeout / 20,
+			});
+		}).toPass({ timeout: test.info().timeout / 4 });
 
 		await cartPriceRulesLink.click();
 

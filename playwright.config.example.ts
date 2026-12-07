@@ -121,6 +121,30 @@ function getArtifactRoot(): string {
 
 const artifactRoot = getArtifactRoot();
 
+/* Reads a timeout in milliseconds from .env, falling back to the suite default.
+   0 disables the timeout, as it does in Playwright itself. */
+function timeoutFromEnv(name: string, fallback: number): number {
+	const raw = process.env[name];
+	if (raw === undefined || raw.trim() === '') {
+		return fallback;
+	}
+
+	const value = Number(raw);
+	if (!Number.isInteger(value) || value < 0) {
+		throw new Error(`${name} must be a whole number of milliseconds, got "${raw}"`);
+	}
+
+	return value;
+}
+
+/* Every step timeout stays well below the test timeout, so a stuck test fails on
+   the step that hangs instead of with a generic "Test timeout exceeded". The test
+   timeout is a safety net; long flows (checkout, order history) call test.slow(). */
+const testTimeout = timeoutFromEnv('PLAYWRIGHT_TEST_TIMEOUT', 45_000);
+const expectTimeout = timeoutFromEnv('PLAYWRIGHT_EXPECT_TIMEOUT', 10_000);
+const actionTimeout = timeoutFromEnv('PLAYWRIGHT_ACTION_TIMEOUT', 10_000);
+const navigationTimeout = timeoutFromEnv('PLAYWRIGHT_NAVIGATION_TIMEOUT', 20_000);
+
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
@@ -145,8 +169,14 @@ export default defineConfig({
 	   customer account (PLAYWRIGHT_CUSTOMER_* and PLAYWRIGHT_CUSTOMER2_*).
 	   See README → Tips → "Running more than 2 workers" before raising this. */
 	workers: 2,
-	/* Increase default timeout */
-	timeout: 60_000,
+	/* Timeouts: see the constants above timeoutFromEnv() */
+	timeout: testTimeout,
+	expect: {
+		timeout: expectTimeout,
+		/* toPass() defaults to no timeout at all, so a failing block would only
+		   stop at the test timeout */
+		toPass: { timeout: expectTimeout },
+	},
 	/* Reporter to use. See https://playwright.dev/docs/test-reporters */
 	reporter: [['html', { outputFolder: path.join(artifactRoot, 'playwright-report') }]],
 	/* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
@@ -173,6 +203,9 @@ export default defineConfig({
 
 		/* HTTP Basic Auth for environments behind HTTP authentication (e.g. review sites) */
 		httpCredentials: getHttpCredentials(),
+
+		actionTimeout,
+		navigationTimeout,
 	},
 
 	/* Configure projects for major browsers */
@@ -197,7 +230,7 @@ export default defineConfig({
 				// Chromium is the only engine that implements the View Transitions API.
 				// The theme opts into cross-document transitions via `@view-transition { navigation: auto }`;
 				// the resulting ::view-transition overlay leaves elements non-"stable", so Playwright
-				// actionability waits (check/click/scrollIntoView) time out at 60s. Firefox and WebKit
+				// actionability waits (check/click/scrollIntoView) time out. Firefox and WebKit
 				// have no View Transitions and pass, so we disable the feature to match them.
 				launchOptions: {
 					args: ['--disable-features=ViewTransition,ViewTransitionOnNavigation'],

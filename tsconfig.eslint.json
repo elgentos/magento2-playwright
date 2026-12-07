@@ -9,8 +9,6 @@
 		"esModuleInterop": true,
 		"allowSyntheticDefaultImports": true,
 		"resolveJsonModule": true,
-		"moduleResolution": "node",
-		"baseUrl": ".",
 		"paths": {
 			"@config": ["./tests/config"],
 			"@utils/*": ["./tests/utils/*"],

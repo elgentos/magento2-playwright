@@ -26,6 +26,9 @@ test('Recent_order_is_visible_in_history', async ({ page }) => {
 		toggles.fixedRateShipping === false || toggles.checkMoneyOrder === false,
 		'Requires enabled test toggles: fixedRateShipping and checkMoneyOrder',
 	);
+	// Logs in, places a real order and opens the order history: ~30–40 s, too close
+	// to the test timeout.
+	test.slow();
 	const { email, password } = await assertCustomerAccountAvailable(test.info().parallelIndex);
 
 	const loginPage = new LoginPage(page);

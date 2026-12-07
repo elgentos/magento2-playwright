@@ -1,6 +1,6 @@
 // @ts-check
 
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { UIReference, slugs } from '@config';
 import { slugToRegex } from '@utils/url.utils';
 import NotificationValidatorUtils from '@utils/notificationValidator.utils';
@@ -72,6 +72,7 @@ export class LoginPage {
 		expect(this.page.url()).toContain(slugs.frontend.account.overview);
 
 		// Assertion to confirm the user is logged in.
+		// Retry loop: a short attempt lets toPass() click again; both scale with the test timeout.
 		await expect(async () => {
 			// Open the account menu, then check the 'Sign Out' button is visible.
 			await mainmenu.mainMenuAccountButton.waitFor();
@@ -79,8 +80,8 @@ export class LoginPage {
 			await expect(
 				mainmenu.mainMenuLogoutItem,
 				'Sign Out button is visible, user is logged in',
-			).toBeVisible();
-		}).toPass();
+			).toBeVisible({ timeout: test.info().timeout / 20 });
+		}).toPass({ timeout: test.info().timeout / 4 });
 	}
 
 	/**

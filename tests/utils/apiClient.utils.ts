@@ -27,6 +27,8 @@ class ApiClient {
 				'Content-Type': 'application/json',
 				Authorization: `Bearer ${this.token}`,
 			},
+			/* Match the browser contexts: local installs use self-signed certificates */
+			ignoreHTTPSErrors: true,
 			httpCredentials: getHttpCredentials(),
 		});
 
@@ -56,6 +58,8 @@ class ApiClient {
 			extraHTTPHeaders: {
 				'Content-Type': 'application/json',
 			},
+			/* Match the browser contexts: local installs use self-signed certificates */
+			ignoreHTTPSErrors: true,
 			httpCredentials: getHttpCredentials(),
 		});
 

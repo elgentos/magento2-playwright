@@ -154,6 +154,21 @@ When you would rather run headless and inspect afterwards, collect a trace inste
 npx playwright test --trace on
 ```
 
+### Timeouts
+
+Every step timeout is well below the test timeout. A test that gets stuck therefore fails on the step that hangs — `locator.click: Timeout 10000ms exceeded` — instead of with a generic `Test timeout of 45000ms exceeded`. The test timeout is only a safety net.
+
+| Timeout | Default | Variable in `.env` |
+|---|---|---|
+| Test (`timeout`) | 45 s | `PLAYWRIGHT_TEST_TIMEOUT` |
+| Assertions (`expect.timeout`, also used for `toPass()`) | 10 s | `PLAYWRIGHT_EXPECT_TIMEOUT` |
+| Actions such as click and fill (`use.actionTimeout`) | 10 s | `PLAYWRIGHT_ACTION_TIMEOUT` |
+| Navigation (`use.navigationTimeout`) | 20 s | `PLAYWRIGHT_NAVIGATION_TIMEOUT` |
+
+Values are in milliseconds; `0` disables a timeout. Leave a variable empty to keep the default. The defaults are based on measured runs against a Hyvä store: the slowest single navigation (placing an order) took ~12 s, the slowest action and assertion ~5.5 s, and 95% of tests finished within ~22 s on WebKit, the slowest engine.
+
+Raise a value for a slow environment rather than editing `playwright.config.ts`, and keep the step timeouts below the test timeout. Tests that are long by design — placing an order, for example — call `test.slow()`, which triples the test timeout for that test only. Do the same in your own long tests instead of raising the global value.
+
 ---
 
 ## 🎯 Selecting what runs

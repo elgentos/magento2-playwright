@@ -46,12 +46,18 @@ test('Sort_category_by_price', { tag: ['@category', '@cold'] }, async ({ page })
  * @then the URl should reflect this filter
  * @and the amount of items should be the new amount I've selected
  */
-test('Change_amount_of_products_shown', { tag: ['@category', '@cold'] }, async ({ page }) => {
-	const categoryPage = new CategoryPage(page);
-	await categoryPage.goToCategoryPage();
+test(
+	'Change_amount_of_products_shown',
+	{ tag: ['@category', '@cold'] },
+	async ({ page, browserName }) => {
+		test.slow(browserName === 'webkit', 'WebKit needs ~25-30s to parse the 36-product page');
 
-	await categoryPage.showMoreProducts();
-});
+		const categoryPage = new CategoryPage(page);
+		await categoryPage.goToCategoryPage();
+
+		await categoryPage.showMoreProducts();
+	},
+);
 
 /**
  * @feature View switcher

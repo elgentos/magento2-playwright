@@ -1,6 +1,6 @@
 // @ts-check
 
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { requireEnv } from '@utils/env.utils';
 import NotificationValidatorUtils from '@utils/notificationValidator.utils';
 import { UIReference } from '@config';
@@ -271,22 +271,24 @@ export class AdminLogin {
 		});
 
 		// Re-open the Stores flyout if a pop-up dismissal collapses it between click and visibility check.
+		// Retry loop: a short attempt lets toPass() click again; both scale with the test timeout.
 		await expect(async () => {
 			await this.mainMenuStoresButton.click();
 			await expect(
 				this.storesConfigurationButton,
 				`"Configuration" link in Stores flyout is visible`,
-			).toBeVisible();
-		}).toPass();
+			).toBeVisible({ timeout: test.info().timeout / 20 });
+		}).toPass({ timeout: test.info().timeout / 4 });
 
 		await this.storesConfigurationButton.click();
 
 		// Confirm the page has loaded correctly by checking for the presence of text.
+		// Retry loop: a short attempt lets toPass() click again; both scale with the test timeout.
 		await expect(async () => {
 			await expect(
 				this.pageHeadingOne,
 				`Page title is '${configurationPageLabel}'`,
-			).toContainText(`${configurationPageLabel}`);
+			).toContainText(`${configurationPageLabel}`, { timeout: test.info().timeout / 20 });
 
 			/**
 			 * Highlite change
@@ -299,8 +301,8 @@ export class AdminLogin {
 			await expect(
 				this.page.getByRole('link', { name: UIReference.text.admin.common.general }),
 				`"General options" under General section is visible.`,
-			).toBeVisible();
-		}).toPass();
+			).toBeVisible({ timeout: test.info().timeout / 20 });
+		}).toPass({ timeout: test.info().timeout / 4 });
 	}
 
 	/**
@@ -393,6 +395,8 @@ export class AdminLogin {
 		await this.adminLoginButton.click();
 
 		// Confirm the page has loaded correctly by checking for the presence of text.
+		// Retry loop: a short attempt lets toPass() check for a CAPTCHA again; both scale with
+		// the test timeout.
 		await expect(async () => {
 			if (await captchaNotification.isVisible()) {
 				throw new Error(`CAPTCHA field found, automated login failed.`);
@@ -400,7 +404,7 @@ export class AdminLogin {
 			await expect(
 				this.mainMenuStoresButton,
 				`Stores link in admin menu is visible`,
-			).toBeVisible();
-		}).toPass();
+			).toBeVisible({ timeout: test.info().timeout / 20 });
+		}).toPass({ timeout: test.info().timeout / 4 });
 	}
 }
