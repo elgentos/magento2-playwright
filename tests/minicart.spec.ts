@@ -7,7 +7,7 @@ import { MainMenuPage } from '@poms/frontend/mainmenu.page';
 import { MiniCartPage } from '@poms/frontend/minicart.page';
 
 test.describe(
-	'Minicart Actions',
+	'Minicart Actions - simple product',
 	{ annotation: { type: 'Minicart', description: 'Minicart simple product tests' } },
 	() => {
 		/**
@@ -128,7 +128,7 @@ test.describe(
 );
 
 test.describe(
-	'Minicart Actions',
+	'Minicart Actions - configurable product',
 	{ annotation: { type: 'Minicart', description: 'Minicart configurable product tests' } },
 	() => {
 		/**
@@ -162,7 +162,7 @@ test.describe(
 		 */
 		test(
 			'Configurable_pdp_price_matches_minicart_price',
-			{ tag: ['@minicart-simple-product', '@cold'] },
+			{ tag: ['@minicart-configurable-product', '@cold'] },
 			async ({ page }) => {
 				const miniCart = new MiniCartPage(page);
 				await miniCart.checkPriceWithProductPage();
