@@ -24,7 +24,7 @@
 		"@types/lodash.merge": "^4.6.9",
 		"@types/node": "^26.6.11",
 		"csv-parse": "^7.0.3",
-		"dotenv": "^17.2.3",
+		"dotenv": "^18.0.10",
 		"lodash.merge": "^4.6.2"
 	},
 	"devDependencies": {
