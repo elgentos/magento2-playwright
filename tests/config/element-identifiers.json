@@ -53,9 +53,8 @@
 				"price": ".final-price .price-wrapper .price",
 				"optionForm": "#product_addtocart_form",
 				"optionValue": "input[type='radio']",
-				"lightboxOpener": ".group.stack",
-				"lightboxCloseButton": ".absolute.right-2",
-				"lightboxImage": "img"
+				"optionLabel": ".product-option-value-label",
+				"lightboxImage": "img:not(nav img)"
 			},
 			"checkout": {
 				"cartDetails": "#checkout-cart-details div",
@@ -244,11 +243,12 @@
 				"viewList": "Products view mode - List"
 			},
 			"checkout": {
-				"applyCoupon": "Apply Coupon",
+				"applyCoupon": "Apply Discount",
 				"continueShopping": "Continue Shopping",
 				"openCart": "Cart",
 				"openCartItem": "item",
 				"openCartItems": "items",
+				"quantityMultiplier": "x",
 				"paymentCheck": "Check / Money order",
 				"paymentCreditCard": "Credit Card",
 				"paymentPaypal": "PayPal",
@@ -303,7 +303,7 @@
 				"configurableProduct": "Inez Full Zip Jacket",
 				"fullScreenOpen": "Click to view image in",
 				"fullScreenClose": "Close fullscreen",
-				"nextImage": "Next image"
+				"viewLargerImage": "View larger image"
 			},
 			"register": {
 				"title": "Create New Customer Account"
