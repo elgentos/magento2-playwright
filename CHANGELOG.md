@@ -22,6 +22,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   of `Apply Coupon`, matched exactly so it does not also match the
   `Apply Discount Code` toggle. A store on an older Hyvä Checkout overrides it
   in `tests/config/element-identifiers.json`.
+- **`ProductPage.lightboxElements` changed shape.** `nextButton` is replaced by
+  `thumbnails`: the Hyvä gallery has no 'next image' button anymore, so the
+  lightbox test clicks through the thumbnails instead. The opener and close
+  button are now found by role, using the existing labels
+  `UIReference.text.frontend.product.fullScreenOpen` and `fullScreenClose`.
+  The config keys `UIReference.selectors.frontend.product.lightboxOpener`,
+  `lightboxCloseButton` and `UIReference.text.frontend.product.nextImage` are
+  removed. `lightboxImage` is now `img:not(nav img)`, and
+  `UIReference.text.frontend.product.viewLargerImage` (`View larger image`)
+  is new.
 
 ### Fixed
 
@@ -38,6 +48,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `getCheckoutValues()` no longer looks for the quantity in `.product-price`:
   it reads `<qty> x` from the whole checkout item, wherever the theme puts it.
   It also read only the first digit, so a quantity of 12 became 1.
+- `Open_pictures_in_lightbox_and_scroll` could not find the lightbox opener
+  (`.group.stack`) after the Hyvä upgrade. The gallery opens with a
+  'Click to view image in fullscreen' button and shows a
+  'Gallery modal fullscreen' dialog that has no 'next image' button.
 
 ## [8.0.0] - 2026-12-01
 

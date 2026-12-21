@@ -54,9 +54,7 @@
 				"optionForm": "#product_addtocart_form",
 				"optionValue": "input[type='radio']",
 				"optionLabel": ".product-option-value-label",
-				"lightboxOpener": ".group.stack",
-				"lightboxCloseButton": ".absolute.right-2",
-				"lightboxImage": "img"
+				"lightboxImage": "img:not(nav img)"
 			},
 			"checkout": {
 				"cartDetails": "#checkout-cart-details div",
@@ -305,7 +303,7 @@
 				"configurableProduct": "Inez Full Zip Jacket",
 				"fullScreenOpen": "Click to view image in",
 				"fullScreenClose": "Close fullscreen",
-				"nextImage": "Next image"
+				"viewLargerImage": "View larger image"
 			},
 			"register": {
 				"title": "Create New Customer Account"
