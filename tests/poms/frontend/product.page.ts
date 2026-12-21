@@ -9,8 +9,8 @@ import { slugToRegex } from '@utils/url.utils';
 // can take several seconds to finish it, well past the default 5s expect timeout.
 const LIGHTBOX_TRANSITION_TIMEOUT = 30_000;
 
-// Upper bound on 'next image' clicks, in case a store's gallery wraps around instead of
-// disabling the button on the last image.
+// Upper bound on the images the lightbox test clicks through, so a product with a large
+// gallery does not slow the test down.
 const MAX_LIGHTBOX_IMAGES = 3;
 
 export class ProductPage {
@@ -93,29 +93,34 @@ export class ProductPage {
 	 * get lightboxElements
 	 * Returns the various elements related to the lightbox:
 	 * a tool to show the product pictures in a larger box.
-	 * The gallery behind the lightbox has its own 'next image' button,
-	 * so every element inside the lightbox is scoped to the dialog.
+	 * The lightbox is the gallery dialog with a 'close fullscreen' button; every element
+	 * inside it is scoped to that dialog. You move between images by clicking the
+	 * thumbnails, and `image` is the main image that is visible at that moment.
 	 */
 	get lightboxElements() {
-		const lightbox = this.page.getByRole('dialog').filter({
-			has: this.page.getByRole('button', {
-				name: UIReference.text.frontend.product.nextImage,
-				exact: true,
-			}),
+		const fullScreenCloseButton = this.page.getByRole('button', {
+			name: UIReference.text.frontend.product.fullScreenClose,
+			exact: true,
 		});
+		const lightbox = this.page.getByRole('dialog').filter({ has: fullScreenCloseButton });
 
 		return {
 			fullScreenOpener: this.page
-				.locator(UIReference.selectors.frontend.product.lightboxOpener)
+				.getByRole('button', { name: UIReference.text.frontend.product.fullScreenOpen })
 				.first(),
 			lightbox,
-			fullScreenCloser: lightbox.locator(
-				UIReference.selectors.frontend.product.lightboxCloseButton,
-			),
-			image: lightbox.locator(UIReference.selectors.frontend.product.lightboxImage),
-			nextButton: lightbox.getByRole('button', {
-				name: UIReference.text.frontend.product.nextImage,
+			fullScreenCloser: lightbox.getByRole('button', {
+				name: UIReference.text.frontend.product.fullScreenClose,
 				exact: true,
+			}),
+			// While images cross-fade, two can be visible at once; `first()` keeps the
+			// locator strict, and a retrying assertion waits for the old one to fade out.
+			image: lightbox
+				.locator(UIReference.selectors.frontend.product.lightboxImage)
+				.filter({ visible: true })
+				.first(),
+			thumbnails: lightbox.getByRole('button', {
+				name: UIReference.text.frontend.product.viewLargerImage,
 			}),
 		};
 	}
@@ -172,10 +177,10 @@ export class ProductPage {
 		await expect(this.productPageTitle(product), `Checkpoint: title is visible`).toBeVisible();
 
 		const productAddedNotification = `${outcomeMarker.productPage.simpleProductAddedNotification} ${product} ${outcomeMarker.productPage.productAddedNotificationSuffix}`;
-		const productOptions = this.page.locator(UIReference.selectors.frontend.product.optionForm);
+		const { optionValue, optionLabel } = UIReference.selectors.frontend.product;
 
-		// each product option (size, color) is a fieldset, which maps to the 'group' role
-		const productOptionGroups = productOptions.getByRole('group');
+		// each product option (size, color) is a swatch list with role="radiogroup"
+		const productOptionGroups = this.configurableProductOptions.options;
 
 		// wait for the color and size selectors are actually visible
 		await expect(
@@ -189,12 +194,18 @@ export class ProductPage {
 
 		// loop through each product option within the form
 		for (const option of await productOptionGroups.all()) {
-			// option values that do not exist for the current selection stay in the DOM but are disabled
-			const optionValue = option
-				.locator(`${UIReference.selectors.frontend.product.optionValue}:enabled`)
+			// The radio sits behind its own label (z-index:-1), so click the label rather
+			// than checking the radio. Pick a label whose radio is enabled: values that do
+			// not exist for the current selection can stay in the DOM, disabled.
+			const optionValueLabel = option
+				.locator(optionLabel)
+				.filter({ has: this.page.locator(`${optionValue}:enabled`) })
 				.first();
-			await optionValue.check();
-			await expect(optionValue, `Checkpoint: product option is selected`).toBeChecked();
+			await optionValueLabel.click();
+			await expect(
+				optionValueLabel.locator(optionValue),
+				`Checkpoint: product option is selected`,
+			).toBeChecked();
 		}
 
 		if (quantity) {
@@ -344,7 +355,7 @@ export class ProductPage {
 	async openLightboxAndScrollThrough(product: string, slug: string) {
 		await this.goToProductPage(product, slug);
 
-		const { fullScreenOpener, lightbox, fullScreenCloser, image, nextButton } =
+		const { fullScreenOpener, lightbox, fullScreenCloser, image, thumbnails } =
 			this.lightboxElements;
 
 		await fullScreenOpener.click();
@@ -354,10 +365,12 @@ export class ProductPage {
 			timeout: LIGHTBOX_TRANSITION_TIMEOUT,
 		});
 
+		// The first thumbnail is the image the lightbox opens on; click the ones after it.
+		const imageCount = Math.min(await thumbnails.count(), MAX_LIGHTBOX_IMAGES);
 		let imagesShown = 1;
-		while (imagesShown < MAX_LIGHTBOX_IMAGES && (await nextButton.isEnabled())) {
+		while (imagesShown < imageCount) {
 			const previousSrc = (await image.getAttribute('src')) ?? '';
-			await nextButton.click();
+			await thumbnails.nth(imagesShown).click();
 			await expect(image, `lightbox should show the next image`).not.toHaveAttribute(
 				'src',
 				previousSrc,

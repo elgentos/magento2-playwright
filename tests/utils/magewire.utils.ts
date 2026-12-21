@@ -1,6 +1,6 @@
 // @ts-check
 
-import { expect, type Page, type Request } from '@playwright/test';
+import { expect, type Locator, type Page, type Request } from '@playwright/test';
 
 /**
  * Magewire traffic observed for a single Page.
@@ -16,6 +16,17 @@ import { expect, type Page, type Request } from '@playwright/test';
 type MagewireTraffic = {
 	inFlight: Set<Request>;
 	lastActivityAt: number;
+};
+
+/**
+ * A Magewire component root (the element carrying wire:id). Livewire v2 stores
+ * its Component instance on that element as `__livewire`. Internal API: only the
+ * one method waitForModelSync() needs is typed here.
+ */
+type MagewireRootElement = HTMLElement & {
+	__livewire?: {
+		getPropertyValueIncludingDefers(name: string): unknown;
+	};
 };
 
 class MagewireUtils {
@@ -120,6 +131,47 @@ class MagewireUtils {
 		}
 
 		throw new Error('[Magewire] Timeout: Still pending requests after wait');
+	}
+
+	/**
+	 * Waits until Magewire has registered the value of a bound input.
+	 *
+	 * A text input bound with wire:model.defer only hands its value to the
+	 * component after a 150 ms debounce. A wire:click flushes that debounce
+	 * before it sends its action, but an Alpine handler calling $wire directly
+	 * does not - Hyvä Checkout's coupon form (x-on:click="apply", which runs
+	 * wire.trigger('apply')) then posts without the value, and the store answers
+	 * as if the field were empty. Playwright fills and clicks well inside those
+	 * 150 ms, so call this between fill() and the click.
+	 *
+	 * Relies on Livewire v2 internals (`__livewire` on the component root and
+	 * getPropertyValueIncludingDefers()). An input that is not bound to Magewire
+	 * passes straight through.
+	 */
+	async waitForModelSync(field: Locator): Promise<void> {
+		await expect
+			.poll(
+				() =>
+					field.evaluate((el: HTMLInputElement) => {
+						const root = el.closest<MagewireRootElement>('[wire\\:id]');
+						const component = root?.__livewire;
+						const binding = el
+							.getAttributeNames()
+							.find((name) => name.startsWith('wire:model'));
+
+						if (!component || !binding) {
+							return true;
+						}
+
+						const model = el.getAttribute(binding) ?? '';
+						return component.getPropertyValueIncludingDefers(model) === el.value;
+					}),
+				{
+					message: 'Magewire should register the value of the field',
+					intervals: [50],
+				},
+			)
+			.toBe(true);
 	}
 
 	protected async waitForMagewireDomIdle(): Promise<void> {

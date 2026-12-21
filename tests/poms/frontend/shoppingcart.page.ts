@@ -237,9 +237,19 @@ export class CartPage {
 				.last()
 				.innerText()
 		).trim();
-		const productQuantityInCheckout = (
-			await productInCheckout.locator('.product-price').getByText('x').innerText()
-		).substring(0, 1);
+		// The item reads "<qty> x <product name>". Read it from the whole item rather
+		// than from one element: themes place it in the title or in the price block.
+		const multiplier = UIReference.text.frontend.checkout.quantityMultiplier;
+		const escapedMultiplier = multiplier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+		const quantityMatch = (await productInCheckout.innerText()).match(
+			new RegExp(`(\\d+)\\s*${escapedMultiplier}(?!\\w)`),
+		);
+		if (!quantityMatch) {
+			throw new Error(
+				`[Checkout] No "<quantity> ${multiplier}" found in the checkout item for "${productName}"`,
+			);
+		}
+		const productQuantityInCheckout = quantityMatch[1];
 
 		// Return price and quantity values
 		return [productPriceInCheckout, productQuantityInCheckout];
