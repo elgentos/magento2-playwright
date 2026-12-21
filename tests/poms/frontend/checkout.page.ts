@@ -132,6 +132,7 @@ export class CheckoutPage extends MagewireUtils {
 			),
 			applyCodeButton: this.page.getByRole('button', {
 				name: UIReference.text.frontend.checkout.applyCoupon,
+				exact: true,
 			}),
 			discountBox: this.page.getByRole('textbox', {
 				name: UIReference.text.frontend.cart.discountBox,
@@ -265,6 +266,7 @@ export class CheckoutPage extends MagewireUtils {
 
 		// fill in discount code form
 		await codeInputField.fill(code);
+		await this.waitForModelSync(codeInputField);
 		await applyCodeButton.click();
 		await this.waitForMagewireRequests();
 
@@ -301,6 +303,7 @@ export class CheckoutPage extends MagewireUtils {
 
 		// fill in the incorrect code
 		await codeInputField.fill(code);
+		await this.waitForModelSync(codeInputField);
 		await applyCodeButton.click();
 		await this.waitForMagewireRequests();
 

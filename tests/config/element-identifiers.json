@@ -53,6 +53,7 @@
 				"price": ".final-price .price-wrapper .price",
 				"optionForm": "#product_addtocart_form",
 				"optionValue": "input[type='radio']",
+				"optionLabel": ".product-option-value-label",
 				"lightboxOpener": ".group.stack",
 				"lightboxCloseButton": ".absolute.right-2",
 				"lightboxImage": "img"
@@ -244,11 +245,12 @@
 				"viewList": "Products view mode - List"
 			},
 			"checkout": {
-				"applyCoupon": "Apply Coupon",
+				"applyCoupon": "Apply Discount",
 				"continueShopping": "Continue Shopping",
 				"openCart": "Cart",
 				"openCartItem": "item",
 				"openCartItems": "items",
+				"quantityMultiplier": "x",
 				"paymentCheck": "Check / Money order",
 				"paymentCreditCard": "Credit Card",
 				"paymentPaypal": "PayPal",

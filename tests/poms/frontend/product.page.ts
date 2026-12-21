@@ -172,10 +172,10 @@ export class ProductPage {
 		await expect(this.productPageTitle(product), `Checkpoint: title is visible`).toBeVisible();
 
 		const productAddedNotification = `${outcomeMarker.productPage.simpleProductAddedNotification} ${product} ${outcomeMarker.productPage.productAddedNotificationSuffix}`;
-		const productOptions = this.page.locator(UIReference.selectors.frontend.product.optionForm);
+		const { optionValue, optionLabel } = UIReference.selectors.frontend.product;
 
-		// each product option (size, color) is a fieldset, which maps to the 'group' role
-		const productOptionGroups = productOptions.getByRole('group');
+		// each product option (size, color) is a swatch list with role="radiogroup"
+		const productOptionGroups = this.configurableProductOptions.options;
 
 		// wait for the color and size selectors are actually visible
 		await expect(
@@ -189,12 +189,18 @@ export class ProductPage {
 
 		// loop through each product option within the form
 		for (const option of await productOptionGroups.all()) {
-			// option values that do not exist for the current selection stay in the DOM but are disabled
-			const optionValue = option
-				.locator(`${UIReference.selectors.frontend.product.optionValue}:enabled`)
+			// The radio sits behind its own label (z-index:-1), so click the label rather
+			// than checking the radio. Pick a label whose radio is enabled: values that do
+			// not exist for the current selection can stay in the DOM, disabled.
+			const optionValueLabel = option
+				.locator(optionLabel)
+				.filter({ has: this.page.locator(`${optionValue}:enabled`) })
 				.first();
-			await optionValue.check();
-			await expect(optionValue, `Checkpoint: product option is selected`).toBeChecked();
+			await optionValueLabel.click();
+			await expect(
+				optionValueLabel.locator(optionValue),
+				`Checkpoint: product option is selected`,
+			).toBeChecked();
 		}
 
 		if (quantity) {

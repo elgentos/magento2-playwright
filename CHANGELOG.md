@@ -3,6 +3,42 @@
 All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+- `MagewireUtils.waitForModelSync(field)`: waits until Magewire has registered
+  the value of a bound input. Livewire v2 picks up a `wire:model.defer` text
+  input only after a 150 ms debounce, and an Alpine handler that calls `$wire`
+  directly does not wait for it. Relies on Livewire v2 internals; an input that
+  is not bound to Magewire passes straight through.
+- Config keys `UIReference.selectors.frontend.product.optionLabel`
+  (`.product-option-value-label`) and
+  `UIReference.text.frontend.checkout.quantityMultiplier` (`x`).
+
+### Changed
+
+- `UIReference.text.frontend.checkout.applyCoupon` is `Apply Discount` instead
+  of `Apply Coupon`, matched exactly so it does not also match the
+  `Apply Discount Code` toggle. A store on an older Hyvä Checkout overrides it
+  in `tests/config/element-identifiers.json`.
+
+### Fixed
+
+- The checkout coupon tests (`Add_coupon_code_in_checkout`,
+  `Remove_coupon_code_from_checkout`,
+  `Invalid_coupon_code_in_checkout_is_rejected`) failed on Hyvä Checkout's
+  Magewire coupon form: the code was posted before Magewire had the value, and
+  the store answered "No Coupon". `applyDiscountCodeCheckout()` and
+  `enterWrongCouponCode()` now call `waitForModelSync()` before applying.
+- `addConfigurableProductToCart()` found no product options: the swatches are
+  `role="radiogroup"` lists, not fieldsets. It now selects each option by
+  clicking its label, since the radio sits behind it. A store with fieldset
+  options overrides the method.
+- `getCheckoutValues()` no longer looks for the quantity in `.product-price`:
+  it reads `<qty> x` from the whole checkout item, wherever the theme puts it.
+  It also read only the first digit, so a quantity of 12 became 1.
+
 ## [8.0.0] - 2026-12-01
 
 This release keeps the `base-tests/` + `tests/` layout of 7.x. It is a major
