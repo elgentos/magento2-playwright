@@ -71,7 +71,12 @@ test.describe('Cart functionalities (guest)', () => {
 	test(
 		'Product_remains_in_cart_after_login',
 		{ tag: ['@cart', '@account', '@hot'] },
-		async ({ page }) => {
+		async ({ page, browserName }) => {
+			test.slow(
+				browserName === 'webkit',
+				'WebKit needs ~45s for this flow on CI, possibly because the runner has fewer CPU cores (1) than workers (2)',
+			);
+
 			const account = await assertCustomerAccountAvailable(test.info().parallelIndex);
 
 			await test.step('Add another product to cart', async () => {
