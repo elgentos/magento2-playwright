@@ -199,16 +199,17 @@ Rules:
   `new MainMenuPage(this.page)` resolves through `@poms/*` and therefore picks
   up a store's override automatically.
 
-### Two resolution quirks worth knowing
+### Alias order: `tests/` first
 
-`tsc` resolves a `paths` array first-match; Playwright resolves it **last**-match.
-The arrays are ordered base-first so Playwright picks `tests/` — **do not
-"fix" the ordering**, it is deliberate. Consequences:
+`tsc` and Playwright 1.66+ both use the first existing candidate in a `paths`
+array. The arrays therefore list `tests/` before `base-tests/`. **Do not reverse
+this order**: every POM, util and fixture override would be ignored, often
+without an error.
 
-- A stale `base-tests/` makes `npx tsc --noEmit` report errors that do not
-  affect a test run. Run `node build.js` first.
-- IDE go-to-definition follows `tsc`, so it lands on the base copy while the
-  runtime uses the store copy.
+Playwright up to and including 1.65 used the *last* existing candidate, so
+installs of 8.0.0 and older have the arrays the other way around. `build.js`
+never overwrites an existing `tsconfig.json`; see README → "Upgrading from
+8.0.0" for the manual step.
 
 ### Verifying the seam — run this locally
 
@@ -225,9 +226,12 @@ it.** Run it, and make sure it prints `PASS`, whenever you change any of:
 - a POM member's visibility (`private` / `protected` / `public`)
 - the Playwright version
 
-That last one matters most. The whole mechanism rests on Playwright resolving
-`paths` arrays last-match-wins, which is undocumented upstream and could change
-in a patch release. This harness is the only thing that would catch it.
+That last one matters most. The whole mechanism rests on the order in which
+Playwright resolves `paths` arrays, and that has changed before: 1.66.0 went from
+last match to first match (microsoft/playwright#44474) without listing it as a
+breaking change. A green pipeline does not prove the seam works, because
+`build.js` deletes `tests/` when `CI=true`. This harness is the only thing that
+catches it.
 
 ## Test Spec Patterns
 

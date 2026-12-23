@@ -11,14 +11,16 @@
 			// import their parent through this, since @poms/* would resolve to
 			// themselves. Never add a tests/ candidate here.
 			"@base/*": ["./base-tests/*"],
+			// The first existing candidate wins, in tsc and in Playwright 1.66+, so
+			// tests/ must come first or store overrides are ignored.
 			"@config": [
-				"./base-tests/config",
-				"./tests/config" // keep this for gitlab and when index.ts needs to be changed.
+				"./tests/config", // keep this for gitlab and when index.ts needs to be changed.
+				"./base-tests/config"
 			],
-			"@utils/*": ["./base-tests/utils/*", "./tests/utils/*"],
-			"@poms/*": ["./base-tests/poms/*", "./tests/poms/*"],
-			"@types/*": ["./base-tests/types/*", "./tests/types/*"],
-			"@fixtures/*": ["./base-tests/fixtures/*", "./tests/fixtures/*"]
+			"@utils/*": ["./tests/utils/*", "./base-tests/utils/*"],
+			"@poms/*": ["./tests/poms/*", "./base-tests/poms/*"],
+			"@types/*": ["./tests/types/*", "./base-tests/types/*"],
+			"@fixtures/*": ["./tests/fixtures/*", "./base-tests/fixtures/*"]
 		}
 	}
 }

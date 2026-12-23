@@ -5,6 +5,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Unreleased
 
+### Breaking
+
+- The suite requires `@playwright/test` 1.66.1 or newer, and existing installs
+  must reverse the alias order in their root `tsconfig.json`: `./tests/...`
+  before `./base-tests/...`. Playwright 1.66 uses the first existing candidate of
+  a `paths` array instead of the last one (microsoft/playwright#44474), so with
+  the old order POM, util and fixture overrides in `tests/` are ignored, often
+  without an error. `build.js` never overwrites an existing `tsconfig.json`, so
+  upgrading the package alone does not fix this. Installs of 8.0.0 that already
+  use Playwright 1.66 are affected too. See README → "Upgrading from 8.0.0".
+
 ### Added
 
 - `MagewireUtils.waitForModelSync(field)`: waits until Magewire has registered
