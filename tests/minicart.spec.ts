@@ -81,7 +81,12 @@ test.describe(
 		test(
 			'Change_product_quantity_in_minicart',
 			{ tag: ['@minicart-simple-product', '@cold'] },
-			async ({ page }) => {
+			async ({ page, browserName }) => {
+				test.slow(
+					browserName === 'webkit',
+					'WebKit needs ~45s for this flow on CI, possibly because the runner has fewer CPU cores (1) than workers (2)',
+				);
+
 				const miniCart = new MiniCartPage(page);
 				await miniCart.updateProduct('3');
 			},

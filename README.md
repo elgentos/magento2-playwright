@@ -19,6 +19,7 @@ This README will describe how to set up the suite for you. More information can 
 - [Selecting what runs](#-selecting-what-runs)
 - [Setting up the mail tests](#-setting-up-the-mail-tests)
 - [Tips](#-tips)
+- [Upgrading from 8.0.0](#-upgrading-from-800)
 - [Migrating from 7.x](#-migrating-from-7x)
 - [Migrating from 6.x](#-migrating-from-6x)
 
@@ -330,8 +331,42 @@ Playwright's `parallelIndex` stays below the worker count, even when a worker re
 
 ---
 
+## 🔁 Upgrading from 8.0.0
+**Reverse the alias order in the `tsconfig.json` in your project root.** Playwright 1.66 uses the first existing path of an alias, where older versions used the last one. With the old order, your POM, util and fixture overrides in `tests/` are ignored, often without an error. `build.js` never overwrites an existing `tsconfig.json`, so you need to change it yourself:
+
+```jsonc
+"paths": {
+	"@base/*": ["./base-tests/*"], // unchanged
+	"@config": ["./tests/config", "./base-tests/config"],
+	"@utils/*": ["./tests/utils/*", "./base-tests/utils/*"],
+	"@poms/*": ["./tests/poms/*", "./base-tests/poms/*"],
+	"@types/*": ["./tests/types/*", "./base-tests/types/*"],
+	"@fixtures/*": ["./tests/fixtures/*", "./base-tests/fixtures/*"]
+}
+```
+
+Version 8.0.0 of the suite also accepts Playwright 1.66, so you may need this change before you upgrade the suite. Check your version with `npm ls @playwright/test`.
+
+### Workaround for Playwright 1.65
+Playwright 1.65 and older need `tests/` last. If your project has to work with both 1.65 and 1.66, for example while you stay on version 8.0.0 of the suite, list `tests/` on both sides:
+
+```jsonc
+"paths": {
+	"@base/*": ["./base-tests/*"], // unchanged
+	"@config": ["./tests/config", "./base-tests/config", "./tests/config"],
+	"@utils/*": ["./tests/utils/*", "./base-tests/utils/*", "./tests/utils/*"],
+	"@poms/*": ["./tests/poms/*", "./base-tests/poms/*", "./tests/poms/*"],
+	"@types/*": ["./tests/types/*", "./base-tests/types/*", "./tests/types/*"],
+	"@fixtures/*": ["./tests/fixtures/*", "./base-tests/fixtures/*", "./tests/fixtures/*"]
+}
+```
+
+Once you no longer use 1.65, switch to the order above.
+
+---
+
 ## 🔁 Migrating from 7.x
-Version 8.0.0 keeps the `base-tests/` + `tests/` layout of 7.x, but an existing install needs configuration changes before the suite runs again. See the CHANGELOG for the full list of changes.
+Version 8.0.0 keeps the `base-tests/` + `tests/` layout of 7.x, but an existing install needs configuration changes before the suite runs again. See the CHANGELOG for the full list of changes. Also follow [Upgrading from 8.0.0](#-upgrading-from-800).
 
 > ### **⚠️ Warning:**
 > Create a back-up of the current state of your testing suite before upgrading to version 8.X.X. The table below shows changes that **will break your implementation** if you do not act on them.
