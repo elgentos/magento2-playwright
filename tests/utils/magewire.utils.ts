@@ -29,6 +29,52 @@ type MagewireRootElement = HTMLElement & {
 	};
 };
 
+/** The parts of a Livewire v2 message this suite reads. */
+type MagewirePayload = {
+	fingerprint?: { name?: string };
+	updates?: {
+		type?: string;
+		payload?: { name?: string; method?: string; event?: string };
+	}[];
+};
+
+/**
+ * What a Magewire request asks the server to do.
+ *
+ * @property component - name of the component the request is addressed to.
+ * @property updates - its updates as `type:name`, e.g. `syncInput:address.city`,
+ *   `callMethod:store` or `fireEvent:shipping_method_selected`.
+ */
+export type MagewireMessage = {
+	component: string;
+	updates: string[];
+};
+
+/**
+ * @property until - matches the request the wait has to see before a short
+ *   quiet period counts as settled. For work Magewire starts on a timer.
+ */
+export type MagewireWaitOptions = {
+	until?: (message: MagewireMessage) => boolean;
+};
+
+function readMagewireMessage(request: Request): MagewireMessage {
+	let payload: MagewirePayload | null = null;
+	try {
+		payload = request.postDataJSON() as MagewirePayload | null;
+	} catch {
+		// Not a JSON post: the URL below still identifies the component.
+	}
+
+	return {
+		component:
+			payload?.fingerprint?.name ?? new URL(request.url()).pathname.split('/').pop() ?? '',
+		updates: (payload?.updates ?? []).map(({ type, payload: update }) =>
+			[type, update?.event ?? update?.method ?? update?.name].filter(Boolean).join(':'),
+		),
+	};
+}
+
 class MagewireUtils {
 	/**
 	 * Traffic is tracked per Page, not per instance. Every page object extending
@@ -93,44 +139,67 @@ class MagewireUtils {
 	 * Selecting a shipping or payment method also starts a *cascade*: only once
 	 * that syncInput response lands does the client fire follow-up requests
 	 * (shipping_method_selected, payment_method_selected, ...) at the other
-	 * checkout components. Those gaps run 1-2.5s with nothing in flight and
-	 * window.magewire.processing false, so "no requests right now" does not mean
-	 * settled - hence the quiet period rather than a short settling sleep.
+	 * checkout components. Between those, nothing is in flight for up to 67 ms
+	 * (measured for #616), so "no requests right now" does not mean settled -
+	 * hence the quiet period.
+	 *
+	 * Hyvä Checkout also saves the guest address on a timer, 3 s after the last
+	 * change. No quiet period can tell that apart from being settled, so pass
+	 * `until` to name the request that has to come first. If it never comes (a
+	 * store without that timer), the wait ends once the timer must have expired.
 	 */
-	async waitForMagewireRequests(): Promise<void> {
+	async waitForMagewireRequests({ until }: MagewireWaitOptions = {}): Promise<void> {
 		const debounceWindow = 600; // covers typical Alpine.js @input.debounce delays
-		const quietPeriod = 2500; // must exceed the gaps between cascaded requests
+		const quietPeriod = 500; // must exceed the gaps between cascaded requests
+		const timerPeriod = 3500; // must exceed Hyvä Checkout's 3 s save timer
 		const maxWaitTime = 30000;
 		const checkInterval = 50;
 
 		const traffic = this.traffic;
+		const calledAt = Date.now();
+		let awaitingRequest = until !== undefined;
 
-		// If nothing is in flight yet, give a pending request a chance to fire.
-		if (traffic.inFlight.size === 0) {
-			await this.page
-				.waitForRequest(/\/magewire\//, { timeout: debounceWindow })
-				.catch(() => null);
-		}
+		const watch = (request: Request) => {
+			if (this.isMagewireRequest(request.url()) && until?.(readMagewireMessage(request))) {
+				awaitingRequest = false;
+			}
+		};
+		this.page.on('request', watch);
 
-		const start = Date.now();
-
-		while (Date.now() - start <= maxWaitTime) {
-			const quiet =
-				traffic.inFlight.size === 0 && Date.now() - traffic.lastActivityAt >= quietPeriod;
-
-			if (quiet) {
-				await this.waitForMagewireDomIdle();
-
-				// The DOM-idle wait is itself a window in which the cascade can resume.
-				if (traffic.inFlight.size === 0) {
-					return;
-				}
+		try {
+			// If nothing is in flight yet, give a pending request a chance to fire.
+			if (traffic.inFlight.size === 0) {
+				await this.page
+					.waitForRequest(/\/magewire\//, { timeout: debounceWindow })
+					.catch(() => null);
 			}
 
-			await this.page.waitForTimeout(checkInterval);
-		}
+			const start = Date.now();
 
-		throw new Error('[Magewire] Timeout: Still pending requests after wait');
+			while (Date.now() - start <= maxWaitTime) {
+				const quietSince = awaitingRequest
+					? Math.max(traffic.lastActivityAt, calledAt)
+					: traffic.lastActivityAt;
+				const quiet =
+					traffic.inFlight.size === 0 &&
+					Date.now() - quietSince >= (awaitingRequest ? timerPeriod : quietPeriod);
+
+				if (quiet) {
+					await this.waitForMagewireDomIdle();
+
+					// The DOM-idle wait is itself a window in which the cascade can resume.
+					if (traffic.inFlight.size === 0) {
+						return;
+					}
+				}
+
+				await this.page.waitForTimeout(checkInterval);
+			}
+
+			throw new Error('[Magewire] Timeout: Still pending requests after wait');
+		} finally {
+			this.page.off('request', watch);
+		}
 	}
 
 	/**

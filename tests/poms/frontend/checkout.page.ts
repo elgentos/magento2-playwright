@@ -5,7 +5,7 @@ import { faker } from '@faker-js/faker';
 import { UIReference, outcomeMarker, slugs, inputValues } from '@config';
 import { slugToRegex } from '@utils/url.utils';
 import { parsePrice } from '@utils/price.utils';
-import MagewireUtils from '@utils/magewire.utils';
+import MagewireUtils, { type MagewireMessage } from '@utils/magewire.utils';
 import NotificationValidatorUtils from '@utils/notificationValidator.utils';
 import { assertCouponCodeAccepted } from '@utils/preflight.utils';
 
@@ -253,8 +253,9 @@ export class CheckoutPage extends MagewireUtils {
 
 		// Ensure the discount code form is visible.
 		if (await codeInputField.isHidden()) {
+			// Opening the form is client-side only: no Magewire request to wait for.
 			await openFormButton.click();
-			await this.waitForMagewireRequests();
+			await expect(codeInputField, `discount code field is visible`).toBeVisible();
 		}
 
 		// If a coupon code has been applied already, remove.
@@ -297,8 +298,9 @@ export class CheckoutPage extends MagewireUtils {
 
 		// Ensure the discount code form is visible.
 		if (await codeInputField.isHidden()) {
+			// Opening the form is client-side only: no Magewire request to wait for.
 			await openFormButton.click();
-			await this.waitForMagewireRequests();
+			await expect(codeInputField, `discount code field is visible`).toBeVisible();
 		}
 
 		// fill in the incorrect code
@@ -440,7 +442,8 @@ export class CheckoutPage extends MagewireUtils {
 				break;
 		}
 
-		await this.waitForMagewireRequests();
+		// Selecting a method also makes the guest address form save itself again.
+		await this.waitForMagewireRequests({ until: (message) => this.isAddressSave(message) });
 	}
 
 	/**
@@ -496,7 +499,22 @@ export class CheckoutPage extends MagewireUtils {
 			await stateDropDown.selectOption(faker.location.state());
 		}
 
-		// Wait for any Magewire updates
-		await this.waitForMagewireRequests();
+		// The region is filled in last, so the address is complete once it is saved.
+		// Changing the country saves the address too, but without the region.
+		await this.waitForMagewireRequests({
+			until: (message) =>
+				this.isAddressSave(message) && message.updates.includes('syncInput:address.region'),
+		});
+	}
+
+	/**
+	 * Whether a Magewire request saves the shipping address form. Hyvä Checkout
+	 * sends it by itself, 3 seconds after the last change.
+	 */
+	protected isAddressSave({ component, updates }: MagewireMessage): boolean {
+		return (
+			component === 'checkout.shipping-details.address-form' &&
+			updates.includes('callMethod:store')
+		);
 	}
 }
